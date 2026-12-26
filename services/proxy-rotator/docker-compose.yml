@@ -2,7 +2,7 @@ services:
   proxy-rotator:
     build: .
     ports:
-      - "${PROXY_ROTATOR_PORT:-8030}:8030"
+      - "${DSS_BIND:-127.0.0.1}:${PROXY_ROTATOR_PORT:-8030}:8030"
     environment:
       - POOL_FILE=/app/volumes/data/proxy-pool.json
     volumes:
@@ -17,7 +17,7 @@ services:
       context: ./tinyproxy
       dockerfile: Dockerfile
     ports:
-      - "${TINYPROXY_PORT:-8888}:8888"
+      - "${DSS_BIND:-127.0.0.1}:${TINYPROXY_PORT:-8888}:8888"
     networks:
       - bridge-net
     restart: unless-stopped

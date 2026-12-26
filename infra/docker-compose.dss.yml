@@ -24,7 +24,7 @@ services:
     container_name: dss-nginx
     restart: unless-stopped
     ports:
-      - "${DSS_PORT:-8083}:80"
+      - "${DSS_BIND:-127.0.0.1}:${DSS_PORT:-8083}:80"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
     networks:

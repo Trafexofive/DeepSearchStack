@@ -54,8 +54,7 @@ services:
     environment:
       - REDIS_URL=redis://redis:6379/0
     ports:
-      - "8002:8002"
-
+      - "${DSS_BIND:-127.0.0.1}:8002:8002"
   vector-store:
     build:
       context: .
@@ -65,8 +64,7 @@ services:
     networks: [deepsearch_net]
     volumes: [vector_data:/app/data]
     ports:
-      - "8004:8004"
-
+      - "${DSS_BIND:-127.0.0.1}:8004:8004"
   crawler:
     build:
       context: .
@@ -75,7 +73,7 @@ services:
     restart: unless-stopped
     networks: [deepsearch_net]
     ports:
-      - "8000:8000"
+      - "${DSS_BIND:-127.0.0.1}:8000:8000"
     environment:
       - PORT=8000
 
@@ -93,26 +91,7 @@ services:
     volumes:
       - ./services/inference-gateway/config:/app/config:ro
     ports:
-      - "8005:8005"
-
-  wiki-indexer:
-    build:
-      context: .
-      dockerfile: services/wiki-indexer/Dockerfile
-    container_name: dss-wiki-indexer
-    restart: "no"
-    networks: [deepsearch_net]
-    volumes:
-      - ./services/wiki-indexer/volumes/data:/app/data
-      - ./services/wiki-indexer/volumes/output:/app/output
-    environment:
-      - WIKI_DUMP_PATH=/app/data/enwiki-latest-pages-articles.xml.bz2
-      - WIKI_DUMP_URL=https://dumps.wikimedia.org/enwiki/latest/enwiki-latest-pages-articles.xml.bz2
-      - WAREHOUSE_URL=http://knowledge-warehouse:8009
-      - VECTOR_STORE_URL=http://vector-store:8004
-    ports:
-      - "${WIKI_INDEXER_PORT:-8014}:8014"
-
+      - "${DSS_BIND:-127.0.0.1}:8005:8005"
   knowledge-warehouse:
     build:
       context: .
@@ -125,4 +104,4 @@ services:
     volumes:
       - warehouse_data:/app/data
     ports:
-      - "8009:8009"
+      - "${DSS_BIND:-127.0.0.1}:8009:8009"
