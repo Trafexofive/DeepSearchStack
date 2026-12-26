@@ -128,3 +128,8 @@ services/searxng/full-aggregation.yml
 clients/cli-go/dss
 clients/tui-go/dss-tui
 build/
+
+# Local environment: made from infra/env/.env.template by `make setup`
+infra/env/.dev.env
+# Internal reviews stay out of the published repository
+docs/audit/

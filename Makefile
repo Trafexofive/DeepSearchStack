@@ -288,7 +288,7 @@ help:
 	@echo -e "$(GREEN)Utilities:$(NC)"
 	@echo -e "  shell service=<name> - Interactive shell in container"
 	@echo -e "  exec service=<name> cmd=\"<cmd>\" - Execute command"
-	@echo -e "  audit/todo/versions  - Repo info at a glance"
+	@echo -e "  todo/versions  - Repo info at a glance"
 	@echo -e "  check-deps/env-diff  - Tooling + env file sanity"
 	@echo -e "  reboot               - down + up"
 	@echo ""
@@ -363,7 +363,7 @@ test-restart:
 # REPO-SPECIFIC QOL  (DSS-only — keep above repo-agnostic)
 # ======================================================================================
 # Each rule below assumes a DSS context (services known, ports known,
-# SDK at sdk/python, audit doc at docs/audit/viability-2026-06-05.md).
+# SDK at sdk/python).
 # If you copy this Makefile to a new project, these become dead code
 # and you can drop them.
 # ======================================================================================
@@ -375,7 +375,6 @@ TUI_GO_DIR  := clients/tui-go
 TUI_BIN     := $(TUI_GO_DIR)/dss-tui
 CLI_GO_DIR  := clients/cli-go
 CLI_BIN     := $(CLI_GO_DIR)/dss
-AUDIT_DOC   := docs/audit/viability-2026-06-05.md
 TODO_DOC    := docs/TODO.md
 
 # Build the Go TUI if missing or older than its source.
@@ -462,14 +461,6 @@ ping:                                            # quick health check on every p
 	done; \
 	echo -e "  $(GREEN)$$ok up$(NC), $(RED)$$fail down$(NC)"
 
-audit:
-	@if [ -f $(AUDIT_DOC) ]; then \
-		echo -e "$(CYAN)📋 Latest audit: $(AUDIT_DOC)$(NC)"; \
-		grep -E '^##|CRITICAL|HIGH|MEDIUM|LOW' $(AUDIT_DOC) | head -30; \
-	else \
-		echo -e "$(YELLOW)No audit doc at $(AUDIT_DOC)$(NC)"; \
-	fi
-
 todo:
 	@if [ -f $(TODO_DOC) ]; then \
 		echo -e "$(CYAN)📋 TODO headlines:$(NC)"; \
@@ -536,7 +527,7 @@ restart-llm:    service=inference-gateway ; $(MAKE) --no-print-directory restart
 .PHONY: logs-web logs-search logs-agent logs-llm logs-vec logs-wh logs-crawl logs-db
 .PHONY: restart-web restart-search restart-agent restart-llm
 .PHONY: tui tui-local tui-test tui-rebuild sdk-install sdk-test sdk-test-unit sdk-repl cli cli-install cli-rebuild
-.PHONY: ping audit todo versions env-diff check-deps
+.PHONY: ping todo versions env-diff check-deps
 
 # --- Quick API curls (most common debug) -------------------------------
 
