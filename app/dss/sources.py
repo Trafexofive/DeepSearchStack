@@ -13,6 +13,7 @@ import re
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from itertools import zip_longest
 from urllib.parse import quote
 
 import httpx
@@ -46,6 +47,24 @@ def _bare(html: str) -> str:
 def _key(query: str) -> str:
     """The query without filler, for APIs that need every word to match."""
     return " ".join(w for w in words(query) if w not in STOP) or query
+
+
+_GENERIC = frozenset("""best good better fast faster fastest simple easy popular modern lightweight small tool tools library libraries package
+packages crate crates repo repository github npm open source alternative alternatives framework written rust cargo javascript typescript node
+node.js nodejs keep keeps support supports let lets using want need like recommend recommended compare vs versus difference between""".split())
+
+
+async def _registry(ask: Callable[[str], Awaitable[list[Hit]]], q: str, sizes: tuple[int, ...], n: int, gap: float = 0.0) -> list[Hit]:
+    """Package indexes match names and one-line descriptions, so a whole question finds nothing there.
+    Ask with its first few telling words, then with fewer, and take turns between the lists."""
+    telling = [w for w in dict.fromkeys(_key(q).split()) if w not in _GENERIC] or _key(q).split()
+    lists = []
+    for i, text in enumerate(dict.fromkeys(" ".join(telling[:k]) for k in sizes)):
+        if i and gap:
+            await asyncio.sleep(gap)
+        lists.append(await ask(text))
+    out = [h for row in zip_longest(*lists) for h in row if h]
+    return list({h.url: h for h in reversed(out)}.values())[::-1][: n * 2]
 
 
 async def _get(http: httpx.AsyncClient, url: str, **params):
@@ -95,22 +114,32 @@ async def github(http, q, n):
     head = {"Accept": "application/vnd.github+json"}
     if config.GITHUB_TOKEN:
         head["Authorization"] = f"Bearer {config.GITHUB_TOKEN}"
-    r = await http.get("https://api.github.com/search/repositories", params={"q": _key(q), "per_page": n}, headers=head)
-    r.raise_for_status()
-    return [Hit(i["full_name"], i["html_url"], f"{i.get('description') or ''} ({i['stargazers_count']} stars, {i.get('language') or 'docs'})",
-                i["pushed_at"][:10]) for i in r.json()["items"]]
+
+    async def ask(text: str) -> list[Hit]:
+        r = await http.get("https://api.github.com/search/repositories", params={"q": text, "per_page": n}, headers=head)
+        r.raise_for_status()
+        return [Hit(i["full_name"], i["html_url"], f"{i.get('description') or ''} ({i['stargazers_count']} stars, {i.get('language') or 'docs'})",
+                    i["pushed_at"][:10]) for i in r.json()["items"]]
+
+    return await _registry(ask, q, (3, 2), n)
 
 
 async def npm(http, q, n):
-    data = await _get(http, "https://registry.npmjs.org/-/v1/search", text=_key(q), size=n)
-    return [Hit(f"{p['name']} {p['version']}", f"https://www.npmjs.com/package/{p['name']}", p.get("description") or "",
-                p["date"][:10]) for p in (o["package"] for o in data["objects"])]
+    async def ask(text: str) -> list[Hit]:
+        data = await _get(http, "https://registry.npmjs.org/-/v1/search", text=text, size=n)
+        return [Hit(f"{p['name']} {p['version']}", f"https://www.npmjs.com/package/{p['name']}", p.get("description") or "",
+                    p["date"][:10]) for p in (o["package"] for o in data["objects"])]
+
+    return await _registry(ask, q, (3, 2), n)
 
 
 async def crates(http, q, n):
-    data = await _get(http, "https://crates.io/api/v1/crates", q=_key(q), per_page=n)
-    return [Hit(f"{c['name']} {c['max_version']}", f"https://crates.io/crates/{c['name']}",
-                f"{(c.get('description') or '').strip()} ({c['downloads']} downloads)", c["updated_at"][:10]) for c in data["crates"]]
+    async def ask(text: str) -> list[Hit]:
+        data = await _get(http, "https://crates.io/api/v1/crates", q=text, per_page=n + 2)
+        return [Hit(f"{c['name']} {c['max_version']}", f"https://crates.io/crates/{c['name']}",
+                    f"{(c.get('description') or '').strip()} ({c['downloads']} downloads)", c["updated_at"][:10]) for c in data["crates"]]
+
+    return await _registry(ask, q, (2, 1), n, gap=1.0)  # crates.io asks for one request a second
 
 
 async def mdn(http, q, n):
@@ -239,9 +268,9 @@ ALL = [
     Source("rfc", "reference", rfc, lambda q: bool(re.search(r"\brfc[\s-]?\d", q, re.I)), limit=1),
     Source("stackoverflow", "talk", stackexchange, lambda q: bool(_CODE.search(q)), limit=5),
     Source("hackernews", "talk", hackernews, lambda q: bool(_CODE.search(q) or re.search(r"\b(vs|versus|opinion|experience|worth)\b", q, re.I)), limit=4),
-    Source("github", "code", github, lambda q: bool(_REPO.search(q)), limit=5),
+    Source("github", "code", github, lambda q: bool(_REPO.search(q)), limit=5, gap=0.5),
     Source("npm", "code", npm, lambda q: bool(re.search(r"\b(npm|node(\.?js)?|typescript|javascript) ", q + " ", re.I)), limit=3),
-    Source("crates", "code", crates, lambda q: bool(re.search(r"\b(crate|cargo|rust)\b", q, re.I)), limit=3, gap=1.0),
+    Source("crates", "code", crates, lambda q: bool(re.search(r"\b(crate|cargo|rust)\b", q, re.I)), limit=4, gap=2.0),
     Source("arxiv", "paper", arxiv, lambda q: bool(_PAPER.search(q)), limit=5, gap=3.0),
     Source("openalex", "paper", openalex, lambda q: bool(_PAPER.search(q) or _BIO.search(q)), limit=5),
     Source("pubmed", "paper", pubmed, lambda q: bool(_BIO.search(q)), limit=5, gap=0.4),

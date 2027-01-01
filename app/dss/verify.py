@@ -49,8 +49,8 @@ def is_claim(sentence: str) -> bool:
     return len(words(bare)) >= 4 and not sentence.lstrip().startswith(("#", "```", "|")) and not bare.endswith((":", "?"))
 
 
-def _windows(text: str, size: int = 2) -> list[str]:
-    """Runs of one and two sentences: long enough to carry a claim, short enough to show as a quote."""
+def _windows(text: str) -> list[str]:
+    """Runs of one and two sentences, and of up to four short ones: long enough to carry a claim, short enough to show as a quote."""
     spans = []
     at = 0
     for line in text.split("\n"):
@@ -58,10 +58,10 @@ def _windows(text: str, size: int = 2) -> list[str]:
         at += len(line) + 1
     out = []
     for i, (a, _) in enumerate(spans):
-        for n in range(1, size + 1):
+        for n in range(1, 5):
             if i + n <= len(spans):
                 quote = text[a : spans[i + n - 1][1]]
-                if len(quote) < 900:
+                if len(quote) < (900 if n <= 2 else 260):
                     out.append(quote)
     return out or [text[:900]]
 
@@ -88,7 +88,7 @@ def check(sentence: str, cited: dict[int, list[tuple[int, str]]], known: int, be
 
     figures = models.numbers(CITE.sub("", sentence))
     ranked = sorted(zip(scores, pool, strict=True),
-                    key=lambda s: s[0][0] - 0.15 * len(figures - models.numbers(s[1][2])), reverse=True)
+                    key=lambda s: s[0][0] - 0.15 * len(figures - models.numbers(s[1][2])) - 0.002 * len(s[1][2].split()), reverse=True)
     (yes, _), (n, pid, quote) = ranked[0]
     missing = sorted(figures - models.numbers(quote))
     if missing:  # the figure may stand elsewhere in the same source

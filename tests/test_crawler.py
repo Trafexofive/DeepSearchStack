@@ -1,5 +1,6 @@
 import io
 
+import httpx
 import pytest
 
 import extract
@@ -122,3 +123,31 @@ def test_pdf_docx_epub():
         z.writestr("o/a.xhtml", "<html><body><h1>One</h1><p>First words.</p></body></html>")
     out = extract.epub(b.getvalue(), "")
     assert out["title"] == "Book" and "# One\n\nFirst words." in out["markdown"]
+
+
+def test_package_pages_come_from_the_registry():
+    import asyncio
+
+    import shortcuts
+
+    def answer(req: httpx.Request) -> httpx.Response:
+        if req.url.host == "crates.io":
+            if req.url.path.endswith("/readme"):
+                return httpx.Response(200, html="<h1>tidy</h1><p>This crate edits settings files and keeps every comment where it was.</p>")
+            return httpx.Response(200, json={"crate": {"name": "tidy", "description": "Edits settings.", "downloads": 1234567, "repository": None},
+                                             "versions": [{"num": "1.2.0", "license": "MIT", "rust_version": "1.85", "created_at": "2026-12-01T00:00:00Z"}]})
+        assert req.url.raw_path == b"/@scope%2ftidy"
+        return httpx.Response(200, json={"name": "@scope/tidy", "dist-tags": {"latest": "2.0.0"}, "time": {"2.0.0": "2026-11-05T00:00:00Z"},
+                                         "versions": {"2.0.0": {"description": "Tidies.", "license": "MIT", "engines": {"node": ">=22"}}},
+                                         "readme": "[![ci](a.svg)](b)\n<p\n align=center>Tidy your files</p>"})
+
+    async def read(url: str) -> dict:
+        fn, m = shortcuts.match(url)
+        async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as http:
+            return await fn(http, m)
+
+    p = asyncio.run(read("https://crates.io/crates/tidy"))
+    assert p["title"] == "tidy 1.2.0" and "Downloads: 1,234,567. License: MIT. It needs Rust 1.85." in p["markdown"] and "keeps every comment" in p["markdown"]
+    p = asyncio.run(read("https://www.npmjs.com/package/@scope/tidy"))
+    assert p["published"] == "2026-11-05" and "It needs Node >=22. Dependencies: none." in p["markdown"]
+    assert p["markdown"].endswith("Tidy your files") and "ci" not in p["markdown"].split()

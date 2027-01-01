@@ -9,7 +9,7 @@ import re
 import httpx
 from lxml import etree
 
-from extract import page, strip_tags
+from extract import html, page, strip_tags
 
 
 async def _json(http: httpx.AsyncClient, url: str, **kw):
@@ -50,8 +50,47 @@ async def github_repo(http, m) -> dict:
     head = {"Accept": "application/vnd.github.raw+json"} | ({"Authorization": f"Bearer {token}"} if token else {})
     r = await http.get(f"https://api.github.com/repos/{m[1]}/{m[2]}/readme", headers=head, timeout=10)
     r.raise_for_status()
-    text = re.sub(r"<img[^>]*>|!\[[^\]]*\]\([^)]*\)", "", r.text)
-    return page(re.sub(r"<[^>\n]{1,300}>", "", text), "github", title=f"{m[1]}/{m[2]}", language="en")
+    return page(_readme(r.text), "github", title=f"{m[1]}/{m[2]}", language="en")
+
+
+def _readme(text: str) -> str:
+    return re.sub(r"</?[a-zA-Z!][^>]{0,400}>", "", re.sub(r"<img[^>]*>|\[?!\[[^\]]*\]\([^)]*\)(\]\([^)]*\))?", "", text))
+
+
+def _package(name: str, version: str, about: str, facts: dict, readme: str, via: str, published: str | None) -> dict:
+    """What a registry knows about a package, as sentences, and then its readme."""
+    told = ". ".join(f"{k} {v}" for k, v in facts.items() if v)
+    return page(f"# {name}\n\n{about}\n\nThe current version is {version}. {told}.\n\n{readme}", via,
+                title=f"{name} {version}", published=(published or "")[:10] or None, language="en")
+
+
+async def crate(http, m) -> dict:
+    d = await _json(http, f"https://crates.io/api/v1/crates/{m[1]}")
+    c, v = d["crate"], d["versions"][0]
+    r = await http.get(f"https://crates.io/api/v1/crates/{m[1]}/{v['num']}/readme", timeout=10, follow_redirects=True)
+    readme = html(r.content, str(r.url), "utf-8")["markdown"] if r.status_code == 200 else ""
+    return _package(c["name"], v["num"], c.get("description") or "", {
+        "Downloads:": f"{c['downloads']:,}", "License:": v.get("license"), "It needs Rust": v.get("rust_version"), "Source:": c.get("repository"),
+    }, readme, "crates.io", v["created_at"])
+
+
+async def npm_package(http, m) -> dict:
+    d = await _json(http, f"https://registry.npmjs.org/{m[1].replace('/', '%2f')}")
+    latest = d["dist-tags"]["latest"]
+    v = d["versions"][latest]
+    license_ = v.get("license")
+    return _package(d["name"], latest, v.get("description") or "", {
+        "License:": license_ if isinstance(license_, str) else None, "It needs Node": (v.get("engines") or {}).get("node"),
+        "Dependencies:": ", ".join(v.get("dependencies") or {}) or "none",
+    }, _readme(d.get("readme") or ""), "npm", d.get("time", {}).get(latest))
+
+
+async def pypi(http, m) -> dict:
+    d = await _json(http, f"https://pypi.org/pypi/{m[1]}/json")
+    i = d["info"]
+    return _package(i["name"], i["version"], i.get("summary") or "", {
+        "License:": i.get("license_expression"), "It needs Python": i.get("requires_python"),
+    }, _readme(i.get("description") or ""), "pypi", (d.get("urls") or [{}])[0].get("upload_time"))
 
 
 async def hackernews(http, m) -> dict:
@@ -87,6 +126,9 @@ TABLE = [
     (re.compile(r"^https?://arxiv\.org/abs/([\w.\-/]+?)(?:v\d+)?/?(?:[?#].*)?$"), arxiv),
     (re.compile(r"^https?://github\.com/([\w.-]+)/([\w.-]+)/(issues|pull)/(\d+)"), github_issue),
     (re.compile(r"^https?://github\.com/(?!topics|search|features|orgs|sponsors)([\w.-]+)/([\w.-]+?)(?:\.git)?/?(?:[?#].*)?$"), github_repo),
+    (re.compile(r"^https?://crates\.io/crates/([\w-]+)/?(?:[?#].*)?$"), crate),
+    (re.compile(r"^https?://(?:www\.)?npmjs\.com/package/((?:@[\w.-]+/)?[\w.-]+)/?(?:[?#].*)?$"), npm_package),
+    (re.compile(r"^https?://pypi\.org/project/([\w.-]+)/?(?:[?#].*)?$"), pypi),
     (re.compile(r"^https?://news\.ycombinator\.com/item\?id=(\d+)"), hackernews),
     (re.compile(r"^https?://(?:www\.|m\.)?(?:youtube\.com/(?:watch\?(?:.*&)?v=|shorts/)|youtu\.be/)([\w-]{11})"), youtube),
 ]

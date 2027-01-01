@@ -46,6 +46,12 @@ HEADERS = {"User-Agent": AGENT, "Accept": "text/html,application/xhtml+xml,appli
            "Accept-Language": "en,*;q=0.5"}
 
 
+# Pages every repository or account has, and nobody wants in a library.
+FURNITURE = re.compile(
+    r"^/[^/]+/[^/]+/(pulls|projects|security|pulse|activity|actions|stargazers|watchers|forks|branches|tags|graphs|network|commits?|labels|milestones|"
+    r"deployments|custom-properties|issues/new|find|search|archive)(/|$)|/(login|signup|sign-in|signin|register|cart|account)(/|$)", re.I)
+
+
 class ReadRequest(BaseModel):
     url: str
     render: Literal["auto", "never", "always"] = "auto"
@@ -251,7 +257,7 @@ class Crawler:
         def add(link: str) -> None:
             link = urljoin(url, link).split("#")[0]
             v = urlsplit(link)
-            if v.netloc == u.netloc and v.path.startswith(prefix) and len(found) < limit \
+            if v.netloc == u.netloc and v.path.startswith(prefix) and len(found) < limit and not FURNITURE.search(v.path) \
                     and not re.search(r"\.(png|jpe?g|gif|svg|css|js|zip|gz|mp4|webp|ico)$", v.path, re.I):
                 found[link] = None
 

@@ -57,6 +57,20 @@ class Passage:
     text: str
 
 
+_OWN_LINE = re.compile(r"\s*([-*+>|]|\d+[.)])\s")
+
+
+def _unwrap(lines: list[str]) -> str:
+    """Join lines that were broken only to fit a width, as most readmes are. Otherwise a sentence loses its half."""
+    out: list[str] = []
+    for ln in lines:
+        if out and len(out[-1]) >= 40 and out[-1][-1] not in ".!?:;|" and not _OWN_LINE.match(ln):
+            out[-1] += " " + ln.strip()
+        else:
+            out.append(ln)
+    return "\n".join(out)
+
+
 def _blocks(md: str):
     """(kind, text) for headings, code, tables and paragraphs."""
     para: list[str] = []
@@ -65,7 +79,7 @@ def _blocks(md: str):
         s = ln.strip()
         if s.startswith("```"):
             if para:
-                yield "text", "\n".join(para)
+                yield "text", _unwrap(para)
                 para = []
             code = [ln]
             for c in lines:
@@ -75,17 +89,17 @@ def _blocks(md: str):
             yield "code", "\n".join(code)
         elif re.match(r"#{1,6}\s", s):
             if para:
-                yield "text", "\n".join(para)
+                yield "text", _unwrap(para)
                 para = []
             yield "head", s
         elif not s:
             if para:
-                yield "text", "\n".join(para)
+                yield "text", _unwrap(para)
                 para = []
         else:
             para.append(ln.rstrip())
     if para:
-        yield "text", "\n".join(para)
+        yield "text", _unwrap(para)
 
 
 def passages(md: str, target: int = 130, most: int = 210) -> list[Passage]:

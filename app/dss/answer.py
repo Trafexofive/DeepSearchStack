@@ -48,7 +48,6 @@ MODES = {
     "fast": Plan(0, 4.0, 6, 4, 6.0, 9, 3, 1500),
     "deep": Plan(3, 7.0, 16, 11, 14.0, 20, 4, 3600),
 }
-RELEVANT = 0.12  # a passage below this doesn't answer the question
 NOTHING = "NOT_IN_SOURCES"
 
 SYSTEM = f"""You answer a question using only the numbered sources below it.
@@ -194,7 +193,10 @@ class Ask:
                 r = running.pop(t)
                 page = t.result()
                 self.reads[r.url] = page
-                good += page["status"] == "ok"
+                if page["status"] == "ok":
+                    good += 1
+                else:
+                    sites[r.site] -= 1  # its place goes to another page
                 yield self._event(r, page)
             if good >= self.plan.enough and enough_at is None:
                 enough_at = time.monotonic() + 0.3
@@ -235,9 +237,10 @@ class Ask:
         chosen: dict[str, dict] = {}
         count = size = 0
         seen: set[str] = set()
+        floor = max(models.relevant(), 0.3 * pool[0]["score"])
         for p in pool:
             n = len(p["text"].split())
-            if p["score"] < RELEVANT or count >= self.plan.passages or p["text"] in seen:
+            if p["score"] < floor or count >= self.plan.passages or p["text"] in seen:
                 continue
             if size + n > self.plan.words and count >= 3:
                 continue

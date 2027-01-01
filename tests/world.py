@@ -16,6 +16,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Red
 app = FastAPI()
 S = {"llm": {}, "calls": [], "hits": {}, "extra": "", "down": False}
 PORT = int(sys.argv[sys.argv.index("--port") + 1]) if "--port" in sys.argv else 0
+PACE = float(os.getenv("PACE", "0.001"))  # seconds between two pieces of an answer
 PAGE_HOST = os.getenv("PAGE_HOST", "127.0.0.{}")  # every page on a site of its own
 
 RAFT = """<html lang=en><head><title>Raft consensus explained</title><meta name=author content="Ada Example"></head><body>
@@ -191,7 +192,7 @@ async def chat(provider: str, request: Request):
             if how == "cut" and i == 1:
                 raise RuntimeError("the line went dead")
             yield f"data: {json.dumps({'choices': [{'delta': {'content': piece}}]})}\n\n"
-            await asyncio.sleep(0.001)
+            await asyncio.sleep(PACE)
         yield f"data: {json.dumps({'choices': [], 'usage': {'prompt_tokens': 700, 'completion_tokens': 60}})}\n\ndata: [DONE]\n\n"
     return StreamingResponse(body_(), media_type="text/event-stream")
 

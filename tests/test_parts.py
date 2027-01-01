@@ -32,6 +32,19 @@ def test_passages_carry_their_headings_and_lose_nothing():
     assert joined.count("five seconds") == 90 and "int x = 1;\n\nint y;" in joined and "| 1 | 2 |" in joined
 
 
+def test_hard_wrapped_sentences_are_whole_again():
+    md = "This crate allows you to parse and modify toml\ndocuments, while preserving comments and\norder of items.\n- one thing\n- another\n\nShort\nlines"
+    text = passages(md)[0].text
+    assert "modify toml documents, while preserving comments and\norder" not in text
+    assert "modify toml documents, while preserving comments and order of items.\n- one thing\n- another" in text and text.endswith("Short\nlines")
+
+
+def test_a_claim_may_rest_on_several_short_sentences():
+    told = "Yet another parser. The current version is 0.25. Downloads: 1,253,042. License: MIT. It needs Rust 1.85. Source: somewhere else entirely."
+    c = verify.check("It has 1,253,042 downloads, an MIT license and needs Rust 1.85 [1].", {1: [(0, told)]}, 1)
+    assert c.status == "supported" and "Downloads" in c.quote and "1.85" in c.quote
+
+
 def test_same_page_under_many_addresses():
     same = rank.same
     assert same("https://www.Example.com/a/?utm_source=x&b=1#top") == same("http://example.com/a?b=1")

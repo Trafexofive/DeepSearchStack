@@ -266,6 +266,9 @@ async def _run_job(app: FastAPI, jid: int) -> None:
                 await asyncio.to_thread(db.save, p)
             done.append({"url": url, "status": p["status"], "reason": p.get("reason", ""), "words": p.get("words", 0)})
             stopped = not note(done=json.dumps(done))
+            if not stopped and len(done) >= 5 and all(d["status"] == "blocked" for d in done[-5:]):
+                stopped = True  # it doesn't want us there
+                note(state="failed", error=f"stopped after five refusals in a row: {done[-1]['reason']}")
 
     await asyncio.gather(*(one(u) for u in plan["urls"] if u not in seen))
     if not stopped:
