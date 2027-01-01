@@ -1,0 +1,83 @@
+# DeepSearchStack: docker compose up -d, then http://localhost:8083/api
+name: dss
+
+services:
+  app: # the API: sources, ranking, answers, library
+    build: {context: ., dockerfile: app/Dockerfile}
+    ports: ["${DSS_BIND:-127.0.0.1}:${DSS_PORT:-8083}:8014"]
+    env_file: [{path: .env, required: false}]
+    environment: # the keys stay with the gateway, the proxies with the crawler
+      NVIDIA_API_KEY: ""
+      GEMINI_API_KEY: ""
+      GROQ_API_KEY: ""
+      DEEPSEEK_API_KEY: ""
+      PROXY_1: ""
+      PROXY_2: ""
+    volumes: ["library:/data"]
+    networks:
+      inside: {aliases: [dss-web-api]} # its name in version 1
+      crawl:
+    depends_on:
+      crawler: {condition: service_healthy}
+      gateway: {condition: service_healthy}
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+
+  crawler: # opens pages. Parses strangers' files, so it has no keys and can't reach the gateway
+    build: {context: ., dockerfile: crawler/Dockerfile}
+    environment:
+      GITHUB_TOKEN:
+      PROXY_1:
+      PROXY_1_NAME:
+      PROXY_1_COUNTRY:
+      PROXY_2:
+      PROXY_2_NAME:
+      PROXY_2_COUNTRY:
+      PROXY_LIMIT_MB:
+      CRAWLER_ROBOTS:
+    volumes: ["crawler:/data"]
+    networks:
+      crawl: {aliases: [dss-crawler]} # its name in version 1
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 2g
+    pids_limit: 400
+
+  gateway: # talks to the model providers, the only one with their keys
+    build: {context: ., dockerfile: gateway/Dockerfile}
+    environment:
+      LLM_CHAIN:
+      NVIDIA_API_KEY:
+      GEMINI_API_KEY:
+      GROQ_API_KEY:
+      DEEPSEEK_API_KEY:
+      LOCAL_LLM_URL:
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    networks: [inside]
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+
+  searxng: # the open web, through several search engines
+    image: searxng/searxng:latest
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:-only-reachable-inside-the-stack}
+      GRANIAN_HOST: 0.0.0.0 # its default needs IPv6, which some hosts have switched off
+    volumes: ["./searxng/settings.yml:/etc/searxng/settings.yml:ro"]
+    networks: [inside]
+    restart: unless-stopped
+    cap_drop: [ALL]
+
+networks:
+  inside:
+  crawl:
+
+volumes:
+  library:
+  crawler:

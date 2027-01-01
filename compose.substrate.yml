@@ -1,0 +1,10 @@
+# For a machine that also runs substrate: its services reach this stack as
+# dss-web-api:8014 and dss-crawler:8000, as they did in version 1.
+# In .env: COMPOSE_FILE=compose.yml:compose.substrate.yml
+services:
+  app: {networks: {substrate: {aliases: [dss-web-api]}}}
+  crawler: {networks: {substrate: {aliases: [dss-crawler]}}}
+
+networks:
+  inside: {name: deepsearch_net}
+  substrate: {external: true, name: infra_substrate-net}
