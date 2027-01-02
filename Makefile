@@ -45,7 +45,7 @@ test: ## the fast tests, without containers
 bench: ## 40 questions with known answers against the running stack
 	python3 bench/run.py $(ARGS)
 
-checks: ## how often is the sentence check right, on 73 labelled sentences
+checks: ## how often is the sentence check right, on 113 labelled sentences
 	@docker compose build -q app
 	@docker compose run --rm --no-deps -T app python -c "$$(cat bench/checks.py)" $(ARGS) < bench/checks.jsonl
 

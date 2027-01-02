@@ -19,7 +19,7 @@ from . import models
 from .text import sentences, terms, words
 
 CITE = re.compile(r"\[(\d{1,2})\]")
-SUPPORTED, PARTIAL, CONFLICT = 0.5, 0.2, 0.8
+SUPPORTED, PARTIAL, CONFLICT = 0.7, 0.2, 0.8
 
 
 @dataclass
@@ -90,7 +90,7 @@ def check(sentence: str, cited: dict[int, list[tuple[int, str, str]]], known: in
     scores = models.entail([(w, claim) for _, _, w, _ in pool])
     if models.judges():
         headed = models.entail([(f"{head}. {w}", claim) for _, _, w, head in pool])
-        scores = [max(x, y) for x, y in zip(scores, headed, strict=True)]
+        scores = [x if x[1] >= CONFLICT else max(x, y) for x, y in zip(scores, headed, strict=True)]
     exact = _plain(claim)
     scores = [(1.0, 0.0) if f" {exact} " in f" {_plain(p[2])} " else s for p, s in zip(pool, scores, strict=True)]
     if before and re.match(r"(it|this|that|these|those|they|he|she|its|their|both)\b", claim, re.I):

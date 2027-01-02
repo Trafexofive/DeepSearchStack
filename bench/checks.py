@@ -1,10 +1,12 @@
-"""How often is the checker right? Labelled sentences in, a table out.
+"""How often is the checker right? Labelled sentences in, two tables out.
 
-    make checks        runs it inside the app container, needs no key
+    make checks            runs it inside the app container, needs no key
+    make checks ARGS=-v    and shows every sentence
 
-bench/checks.jsonl has sentences about twelve short passages, each marked by hand:
-yes (the passage says it), no (it doesn't say), opposite (it says otherwise).
-What matters most is the first number: a sentence that isn't backed must not turn green.
+bench/checks.jsonl has sentences about short passages, each marked by hand: yes (the passage says it), no (it doesn't
+say), opposite (it says otherwise). The thresholds were set while looking at the "tuned" ones. The "fresh" ones were
+written and marked before they were first run, so they are the honest number.
+What matters most is that a sentence without backing doesn't turn green.
 """
 
 import json
@@ -13,25 +15,22 @@ from collections import Counter
 
 from dss import models, verify
 
+KINDS = ("supported", "partial", "unsupported", "conflict")
 rows = [json.loads(line) for line in sys.stdin if line.strip()]
-table, wrong = Counter(), []
-for r in rows:
-    got = verify.check(r["sentence"].rstrip(".") + " [1].", {1: [(1, r["passage"], r["title"])]}, 1)
-    table[r["want"], got.status] += 1
-    if "-v" in sys.argv:
-        (yes_, no_), = models.entail([(r["passage"], r["sentence"])])
-        print(f"{r['want']:9} {got.status:11} {got.score:.3f}  whole passage: yes {yes_:.3f} no {no_:.3f}  {r['sentence']}")
-    if (got.status == "supported") != (r["want"] == "yes"):
-        wrong.append((r["want"], got.status, got.score, r["sentence"]))
-
-kinds = ("supported", "partial", "unsupported", "conflict")
-print(f"{'':10}" + "".join(f"{k:>13}" for k in kinds))
-for want in ("yes", "no", "opposite"):
-    print(f"{want:10}" + "".join(f"{table[want, k]:13}" for k in kinds))
-for w in wrong:
-    print("  want {:9} got {:11} {:.3f}  {}".format(*w))
-yes = sum(n for (w, _), n in table.items() if w == "yes")
-green = sum(n for (_, k), n in table.items() if k == "supported")
-false = green - table["yes", "supported"]
-print(f"models: {models.state()['entail']}")
-print(f"{false} of {len(rows) - yes} sentences without backing turned green, {table['yes', 'supported']} of {yes} backed ones did")
+print("model:", models.state()["entail"])
+for name in ("tuned", "fresh"):
+    table, show = Counter(), []
+    for r in (r for r in rows if r["set"] == name):
+        got = verify.check(r["sentence"].rstrip(".") + " [1].", {1: [(1, r["passage"], r["title"])]}, 1)
+        table[r["want"], got.status] += 1
+        right = (got.status == "supported") == (r["want"] == "yes")
+        if not right or "-v" in sys.argv:
+            show.append(f"  {'     ' if right else 'WRONG'} {r['want']:9}{got.status:12}{got.score:.3f}  {r['sentence']}"
+                        + ("" if right else f"\n{'':36}{got.quote}"))
+    print(f"\n{name:12}" + "".join(f"{k:>13}" for k in KINDS))
+    for want in ("yes", "no", "opposite"):
+        print(f"  {want:10}" + "".join(f"{table[want, k]:13}" for k in KINDS))
+    yes = sum(table["yes", k] for k in KINDS)
+    false = table["no", "supported"] + table["opposite", "supported"]
+    print(f"  {false} of {table.total() - yes} without backing turned green, {table['yes', 'supported']} of {yes} with backing did")
+    print("\n".join(show))
