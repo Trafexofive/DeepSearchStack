@@ -119,7 +119,7 @@ async def notes():
 
 @app.get("/shell")
 async def shell():
-    return HTMLResponse("<html><head><script src=/app.js></script></head><body><div id=root></div></body></html>")
+    return HTMLResponse("<html><head><script defer src=/app.js></script></head><body><div id=root></div></body></html>")
 
 
 @app.get("/app.js")
