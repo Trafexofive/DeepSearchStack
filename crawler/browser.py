@@ -110,6 +110,10 @@ class Browser:
                                             accept_downloads=False)
             try:
                 tab = await ctx.new_page()
+                trouble: list[str] = []
+                tab.on("requestfailed", lambda r: trouble.append(f"{r.url[:120]}: {r.failure}"))
+                tab.on("response", lambda r: r.status >= 400 and trouble.append(f"{r.url[:120]}: {r.status}"))
+                tab.on("pageerror", lambda e: trouble.append(str(e).split("\n")[0][:200]))
 
                 async def light(route):
                     if route.request.resource_type in ("image", "media", "font"):
@@ -126,6 +130,8 @@ class Browser:
                     n = await tab.evaluate("document.body ? document.body.innerText.length : 0")
                     still = still + (2 if n > 400 else 1) if n == last and n else 0
                     last = n
+                if not last:
+                    log.info("%s stayed empty in the browser: %s", url, "; ".join(trouble[:5]) or "nothing failed")
                 return (await tab.content()).encode(), tab.url, resp.status if resp else 0
             finally:
                 await ctx.close()

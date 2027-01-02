@@ -31,6 +31,7 @@ class _Net:
         import onnxruntime as ort
         from tokenizers import Tokenizer, Truncation
 
+        ort.set_default_logger_severity(3)  # it warns about graphics cards it does not find
         path = config.MODELS / name
         tok = Tokenizer.from_file(path / "tokenizer.json")
         tok.truncation, tok.padding = Truncation(limit), None
