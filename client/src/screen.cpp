@@ -25,13 +25,16 @@ Settings Settings::load() {
     Settings s;
     std::ifstream in(path());
     int look = 0, ink = 0;
-    if (in >> look >> ink) s.look = static_cast<Look>(look < 0 || look > 2 ? 0 : look), s.ink = ink < 0 ? 0 : ink % static_cast<int>(inks().size());
+    in >> look >> ink;
+    int still = 0;
+    if (in >> still) s.motion = !still;
+    if (look || ink) s.look = static_cast<Look>(look < 0 || look > 2 ? 0 : look), s.ink = ink < 0 ? 0 : ink % static_cast<int>(inks().size());
     return s;
 }
 void Settings::save() const {
     const std::string p = path();
     ::mkdir(p.substr(0, p.rfind('/')).c_str(), 0755);
-    std::ofstream(p) << static_cast<int>(look) << ' ' << ink << '\n';
+    std::ofstream(p) << static_cast<int>(look) << ' ' << ink << ' ' << (motion ? 0 : 1) << '\n';
 }
 
 // ── requests ─────────────────────────────────────────────────────────────
@@ -75,7 +78,11 @@ void Screen::ask(const std::string &question, int parent) {
     typing = false;
     panel = Panel::None;
     reading = false;
-    asking_ = api.ask(Api::ask_body(question, deep, parent), [this](const Json &e) { now.event(e); wake(); },
+    asking_ = api.ask(Api::ask_body(question, deep, parent), [this](const Json &e) {
+                          now.event(e);
+                          if (e["type"].str() == "check") for (auto &c : now.checks) if (!c.born) c.born = ms_;
+                          wake();
+                      },
                       [this](const std::string &error) {
                           asking_ = nullptr;
                           if (now.live) now.live = false, now.status = "error", now.note = error.empty() ? "the answer stopped early" : error;
@@ -311,6 +318,10 @@ bool Screen::on_key(const KeyEvent &k) {
     }
     if (k.code == KeyCode::Character && k.alt() && k.ch >= '1' && k.ch <= '5') { go(static_cast<Tab>(k.ch - '1')); return true; }
     if (typing && tab != Tab::Health) return typed(k);
+    if (panel == Panel::Help) { // every key it lists works from here
+        panel = Panel::None;
+        if (k.code == KeyCode::Escape || k.utf8() == "?") return true;
+    }
     switch (k.code) {
     case KeyCode::Escape:
         if (panel != Panel::None) panel = Panel::None;
@@ -351,7 +362,8 @@ bool Screen::on_key(const KeyEvent &k) {
     case 'y': copy(); break;
     case 'w': if (tab == Tab::Ask) panel = panel == Panel::Work ? Panel::None : Panel::Work; break;
     case 'h': panel = panel == Panel::History ? Panel::None : Panel::History; break;
-    case '?': panel = panel == Panel::Help ? Panel::None : Panel::Help; break;
+    case '?': panel = Panel::Help; break;
+    case 'm': set.motion = !set.motion; set.save(); say(set.motion ? "Motion is on." : "Motion is off."); break;
     case 'l': set.look = static_cast<Look>((static_cast<int>(set.look) + 1) % 3); follow_sel_ = true; set.save(); break;
     case 't': set.ink = (set.ink + 1) % static_cast<int>(inks().size()); set.save(); break;
     case 'r':
@@ -418,6 +430,8 @@ bool Screen::on_mouse(const KeyEvent &k) {
 }
 
 void Screen::on_tick(inkcell::Tick t) {
+    if (gliding_) wake();
+    for (const auto &c : now.checks) if (c.born && ms_ - c.born < 260) { wake(); break; }
     const uint64_t before = ms_ / 120;
     ms_ += static_cast<uint64_t>(std::max(0, t.delta_ms));
     if (!toast.empty() && static_cast<double>(ms_) > toast_until_) toast.clear(), wake();

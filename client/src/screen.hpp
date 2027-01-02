@@ -20,6 +20,7 @@ enum class Panel { None, Help, History, Work };
 struct Settings {
     Look look = Look::Margin;
     int ink = 0;
+    bool motion = true;
     static std::string path();
     static Settings load();
     void save() const;
@@ -80,6 +81,7 @@ public:
     int row[5] = {0, 0, 0, 0, 0}, past_row = 0; // selected row of each list
     mutable int scroll = 0, page_scroll = 0;
     std::string toast;
+    bool moving = false; // the app turns this on; without it every frame is the final one
     double clock = 0; // seconds since the epoch, for ages; tests pin it
 
 private:
@@ -123,6 +125,8 @@ private:
     std::vector<Line> evidence(int sentence, int w, int most) const;
     std::vector<Piece> lit(const std::string &quote, const std::string &claim, Color bg) const;
     int print(inkcell::Surface &s, int x, int y, const Line &l, int dx = 0) const;
+    int glide(float &shown, int target) const; // the row to draw while a scroll is on its way
+    void soften(std::vector<Line> &lines, unsigned long long born) const;
     void spot(inkcell::Rect r, int what, int arg) const { spots_.push_back({r, what, arg}); }
     int list_top(int n, int height, int each, int at) const;
 
@@ -134,6 +138,8 @@ private:
     int past_at_ = -1;
     mutable std::vector<Spot> spots_;
     mutable bool follow_sel_ = false;
+    mutable float scroll_shown_ = 0, page_shown_ = 0;
+    mutable bool gliding_ = false;
 };
 
 } // namespace dss

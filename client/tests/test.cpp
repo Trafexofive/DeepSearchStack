@@ -199,7 +199,7 @@ static void http() {
 }
 
 int main() {
-    ::setenv("XDG_CONFIG_HOME", "/nonexistent", 1);
+    ::setenv("XDG_CONFIG_HOME", "build", 1); // the keys under test save settings
     json(), layout(), looks(), keys(), mouse(), page(), http();
     std::cout << passed << " checks passed" << (failed ? ", " + std::to_string(failed) + " failed" : "") << "\n";
     std::cout.flush();

@@ -44,6 +44,7 @@ struct Check {
     int source = 0;
     std::string quote;
     std::vector<std::string> missing;
+    unsigned long long born = 0; // when it arrived, for a soft entrance
 };
 
 struct Passage { std::string heading, text; double score = 0; };

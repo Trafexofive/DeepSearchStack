@@ -58,7 +58,8 @@ int main(int argc, char **argv) {
     s->quit = [&engine] { engine.quit(); };
     s->wake = [&engine] { engine.clock().mark(); };
     engine.add("main", std::move(screen));
-    engine.skip_idle_draw().input_poll_ms(40).wake_fd(api.inbox->fd()).on_wake([inbox = api.inbox] { inbox->run(); });
+    engine.skip_idle_draw().input_poll_ms(16).wake_fd(api.inbox->fd()).on_wake([inbox = api.inbox] { inbox->run(); });
+    s->moving = true;
     s->start();
     const int code = app.run();
     std::cout.flush();

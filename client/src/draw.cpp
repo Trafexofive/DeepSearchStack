@@ -145,48 +145,73 @@ void Screen::header(Surface &s) const {
     else {
         int down = 0;
         for (const auto &p : health.parts) down += !p.up;
-        add(grouped(health.pages) + " pages  ", k.soft);
-        const Health::Route *r = nullptr;
-        for (const auto &c : health.routes) if (c.resting == 0) { r = &c; break; }
-        if (w >= 110) add((r ? r->model : "no model") + "  ", k.soft);
-        add(down ? "● " + n_of(down, "part down", "parts down") : r ? "●" : "● no model", down ? k.bad : r ? k.ok : k.warn);
+        bool model = false;
+        for (const auto &c : health.routes) model = model || c.resting == 0;
+        add(down ? "● " + n_of(down, "part down", "parts down") : model ? "●" : "● no model", down ? k.bad : model ? k.ok : k.warn);
     }
     const int rw = width(right);
     if (x + rw + 2 <= w) print(s, w - rw - 1, 0, right);
 }
 
+// One line about what is going on, never a list of keys: "?" has those.
 void Screen::footer(Surface &s) const {
     const Ink &k = ink();
     const int y = s.height() - 1, w = s.width();
     s.fill({0, y, w, 1}, ' ', k.on(k.soft, k.panel));
-    if (!toast.empty()) { s.text({1, y}, text::truncate(toast, w - 2), k.on(k.strong, k.panel)); return; }
-    std::vector<std::pair<const char *, std::string>> keys;
-    if (panel == Panel::History) keys = {{"enter", "open"}, {"j k", "move"}, {"esc", "close"}};
-    else if (panel == Panel::Help) keys = {{"esc", "close"}};
-    else if (reading) keys = {{"esc", "back"}, {"j k", "scroll"}, {"o", "browser"}, {"y", "copy page"}, {"?", "keys"}};
-    else if (typing && tab == Tab::Ask) keys = {{"enter", follow ? "follow up" : "ask"}, {"tab", deep ? "fast" : "deep"}, {"↑", "earlier"}, {"alt 1 to 5", "tabs"}, {"esc", "stop typing"}};
-    else if (typing) keys = {{"enter", tab == Tab::Jobs ? "crawl" : "search"}, {"alt 1 to 5", "tabs"}, {"esc", "stop typing"}};
-    else if (tab == Tab::Ask && now.live) keys = {{"ctrl-c", "stop"}, {"w", "what it did"}, {"l", "look"}, {"?", "keys"}};
-    else if (tab == Tab::Ask && !now.query.empty())
-        keys = {{"j k", "sentence"}, {"enter", "source"}, {"f", "follow up"}, {"y", "copy"}, {"w", "what it did"}, {"l", "look"}, {"t", "colours"}, {"/", "ask"}, {"?", "keys"}};
-    else if (tab == Tab::Search) keys = {{"j k", "move"}, {"enter", "read"}, {"o", "browser"}, {"a", "ask this"}, {"/", "search"}, {"?", "keys"}};
-    else if (tab == Tab::Library) keys = {{"j k", "move"}, {"enter", "read"}, {"o", "browser"}, {"D", "remove"}, {"/", "search"}, {"?", "keys"}};
-    else if (tab == Tab::Jobs) keys = {{"/", "new crawl"}, {"x", "stop"}, {"j k", "move"}, {"?", "keys"}};
-    else if (tab == Tab::Health) keys = {{"r", "check again"}, {"1 to 5", "tabs"}, {"?", "keys"}, {"q", "quit"}};
-    else keys = {{"enter", "open"}, {"h", "history"}, {"/", "ask"}, {"?", "keys"}, {"q", "quit"}};
-    int x = 1;
-    for (const auto &h : keys) {
-        const int need = text::display_width(h.first) + text::display_width(h.second) + 4;
-        if (x + need > w) break;
-        s.text({x, y}, h.first, k.on(k.accent, k.panel, true));
-        s.text({x + text::display_width(h.first) + 1, y}, h.second, k.on(k.soft, k.panel));
-        x += need;
+    std::vector<Piece> right;
+    const auto add = [&](const std::string &t, Color c) { right.push_back({t, k.on(c, k.panel)}); };
+    if (health.app && w >= 60) {
+        const Health::Route *answers = nullptr;
+        for (const auto &r : health.routes) {
+            if (!r.resting) { answers = &r; break; }
+            if (w >= 110) add(r.model + " rests " + std::to_string(r.resting) + " s   ", k.warn);
+        }
+        if (answers) add(answers->model + "   ", k.soft);
+        add(grouped(health.pages) + " pages saved   ", k.soft);
     }
+    add("?", k.accent);
+    const int rw = width(right);
+    print(s, w - rw - 1, y, right);
+
+    const auto of = [](int i, size_t n) { return std::to_string(i + 1) + " of " + std::to_string(n); };
+    std::string left;
+    Color tone = k.soft;
+    if (!toast.empty()) left = toast, tone = k.strong;
+    else if (asking_ && tab != Tab::Ask) left = std::string(spin(ms_)) + " still answering: " + one_line(now.query), tone = k.accent;
+    else if (reading) left = one_line(page.title);
+    else if (tab == Tab::Ask && follow) left = "Follows up on: " + one_line(now.query);
+    else if (tab == Tab::Ask && now.live) left = now.reads.empty() ? "" : "last opened: " + now.reads.back().site;
+    else if (tab == Tab::Ask && !now.checks.empty()) {
+        const Source *src = chosen();
+        left = "sentence " + of(sel, now.checks.size()) + (src ? ", from " + one_line(src->title) : "");
+    } else if (tab == Tab::Search && !found.empty()) left = "result " + of(row[1], found.size());
+    else if (tab == Tab::Library && !shelf.empty()) left = "page " + of(row[2], shelf.size());
+    else if (tab == Tab::Jobs) {
+        int busy = 0;
+        for (const auto &j : jobs) busy += j.state == "running" || j.state == "waiting";
+        left = busy ? n_of(busy, "crawl running", "crawls running") : "no crawl running";
+    }
+    s.text({1, y}, text::truncate(left, w - rw - 4), k.on(tone, k.panel));
+}
+
+int Screen::glide(float &shown, int target) const {
+    const float d = static_cast<float>(target) - shown;
+    if (!moving || !set.motion || std::abs(d) < 0.6f) { shown = static_cast<float>(target); return target; }
+    gliding_ = true;
+    shown += d * 0.35f;
+    return static_cast<int>(shown + 0.5f);
+}
+
+void Screen::soften(std::vector<Line> &lines, unsigned long long born) const {
+    if (!moving || !set.motion || !born || ms_ >= born + 240) return;
+    const double t = static_cast<double>(ms_ - born) / 240;
+    for (auto &l : lines) for (auto &p : l) p.style.fg = Ink::mix(p.style.fg, p.style.bg, 0.15 + 0.85 * t);
 }
 
 void Screen::draw(Surface &s) const {
     const Ink &k = ink();
     spots_.clear();
+    gliding_ = false;
     s.clear(k.of(k.body));
     if (s.width() < 30 || s.height() < 8) { s.text({0, 0}, text::truncate("dss needs 30 x 8", s.width()), k.of(k.soft)); return; }
     header(s);
@@ -215,7 +240,7 @@ void Screen::draw_home(Surface &s, Rect r) const {
         y += 3;
     } else if (r.h > 12) {
         s.text({x, y}, "Ask something.", k.of(k.strong, true));
-        for (const auto &l : flow({{"It searches, opens the best pages, writes an answer from them, and then checks every sentence against the page it cites.", k.of(k.soft)}}, w))
+        for (const auto &l : flow({{"It searches, opens the best pages, writes an answer from them, and then checks every sentence against the page it cites. Press esc and then ? for the keys.", k.of(k.soft)}}, w))
             print(s, x, ++y, l);
         y += 2;
     }
@@ -359,16 +384,17 @@ std::vector<Line> Screen::evidence(int i, int w, int most) const {
     if (src) head.push_back({text::truncate(std::to_string(src->n) + " " + src->site, w - 2), k.of(i == sel ? k.strong : k.soft, i == sel)});
     if (c.status != Status::Supported || !src) {
         const int room = w - width(head) - 2;
-        const std::string why = c.missing.empty() ? words(c.status) : "not there: " + c.missing.front();
+        const std::string why = !src && !c.cites.empty() ? "there is no source " + std::to_string(c.cites.front()) : c.missing.empty() ? words(c.status) : "not there: " + c.missing.front();
         if (!src) head.push_back({why, k.of(tone)});
         else if (room >= text::display_width(why)) head.push_back({"  " + why, k.of(tone)});
     }
     out.push_back(head);
-    if (c.quote.empty()) return out;
+    if (c.quote.empty()) { soften(out, c.born); return out; }
     auto lines = flow(lit(c.quote, now.text.substr(c.at, c.len), k.bg), w);
     const bool cut = most && static_cast<int>(lines.size()) > most;
     if (cut) lines.resize(static_cast<size_t>(most)), lines.back().push_back({"…", k.of(k.soft)});
     for (auto &l : lines) out.push_back(std::move(l));
+    soften(out, c.born);
     return out;
 }
 
@@ -425,9 +451,10 @@ void Screen::draw_margin(Surface &s, Rect r) const {
     }
     follow_sel_ = false;
     scroll = std::clamp(scroll, 0, std::max(0, total - view.h));
+    const int from = glide(scroll_shown_, scroll);
     s.with_clip(view, [&] {
         for (int y = 0; y < view.h; ++y) {
-            const size_t at = static_cast<size_t>(y + scroll);
+            const size_t at = static_cast<size_t>(y + from);
             if (at < left.size()) {
                 print(s, r.x, view.y + y, left[at]);
                 int x = r.x;
@@ -491,9 +518,10 @@ void Screen::draw_ledger(Surface &s, Rect r) const {
         }
     follow_sel_ = false;
     scroll = std::clamp(scroll, 0, std::max(0, total - 1 - r.h));
+    const int from = glide(scroll_shown_, scroll);
     s.with_clip(r, [&] {
         for (size_t i = 0; i < all.size(); ++i) {
-            const int y = r.y + top[i] - scroll, h = static_cast<int>(std::max(all[i].a.size(), all[i].b.size()));
+            const int y = r.y + top[i] - from, h = static_cast<int>(std::max(all[i].a.size(), all[i].b.size()));
             if (y + h < r.y || y >= r.bottom()) continue;
             const int c = all[i].check;
             if (c < 0) { for (size_t n = 0; n < all[i].a.size(); ++n) print(s, r.x, y + static_cast<int>(n), all[i].a[n]); continue; }
@@ -540,9 +568,10 @@ void Screen::draw_desk(Surface &s, Rect r) const {
             }
     follow_sel_ = false;
     scroll = std::clamp(scroll, 0, std::max(0, static_cast<int>(left.size()) - r.h));
-    for (int n = 0; n < r.h && n + scroll < static_cast<int>(left.size()); ++n) {
+    const int from = glide(scroll_shown_, scroll);
+    for (int n = 0; n < r.h && n + from < static_cast<int>(left.size()); ++n) {
         int x = ax;
-        for (const auto &p : left[static_cast<size_t>(n + scroll)]) {
+        for (const auto &p : left[static_cast<size_t>(n + from)]) {
             s.text({x, r.y + n}, p.text, p.style);
             if (p.tag >= 0) spot({x, r.y + n, text::display_width(p.text), 1}, kSentence, p.tag);
             x += text::display_width(p.text);
@@ -729,11 +758,13 @@ void Screen::draw_page(Surface &s, Rect r) const {
         page_scroll = 0;
         for (int i = 0; i < n && page_scroll == 0; ++i)
             for (const auto &p : lines[static_cast<size_t>(i)]) if (p.tag == 1) { page_scroll = std::max(0, i - h / 3); break; }
+        page_shown_ = static_cast<float>(page_scroll);
     }
     page_scroll = std::clamp(page_scroll, 0, std::max(0, n - h));
-    for (int i = 0; i < h && i + page_scroll < n; ++i) print(s, x, y + i, lines[static_cast<size_t>(i + page_scroll)]);
+    const int from = glide(page_shown_, page_scroll);
+    for (int i = 0; i < h && i + from < n; ++i) print(s, x, y + i, lines[static_cast<size_t>(i + from)]);
     if (n > h) { // a thumb on the right edge
-        const int size = std::max(1, h * h / n), at = (h - size) * page_scroll / std::max(1, n - h);
+        const int size = std::max(1, h * h / n), at = (h - size) * from / std::max(1, n - h);
         s.vline({x + w, y}, h, "│", k.of(k.raised));
         s.vline({x + w, y + at}, size, "┃", k.of(k.soft));
     }
@@ -851,30 +882,58 @@ void Screen::draw_health(Surface &s, Rect r) const {
 
 // ── panels ───────────────────────────────────────────────────────────────
 
+// What every key does to the thing that is highlighted right now, then the keys that work anywhere.
 void Screen::draw_help(Surface &s) const {
     const Ink &k = ink();
-    static const std::pair<const char *, const char *> keys[] = {
-        {"/", "type a question, a search or an address"}, {"enter", "open the cited page at the quote"}, {"j k", "next and previous sentence or row"},
-        {"f", "follow up on this answer"}, {"o", "open the page in your browser"}, {"y", "copy the answer with its sources"},
-        {"w", "what was searched and read, and how long it took"}, {"l", "look: margin, ledger, desk"}, {"t", "colours: night, paper, moss"},
-        {"h", "earlier questions"}, {"r", "ask or search again"}, {"x", "stop an answer or a crawl"}, {"1 to 5", "tabs, with alt while you type"}, {"q", "quit"}};
-    const int n = static_cast<int>(sizeof keys / sizeof *keys);
-    const Rect r{std::max(0, (s.width() - 64) / 2), std::max(1, (s.height() - n - 9) / 2), std::min(64, s.width()), std::min(n + 9, s.height() - 2)};
+    using Keys = std::vector<std::pair<const char *, std::string>>;
+    std::string what = "Keys";
+    Keys here;
+    const std::string look = set.look == Look::Margin ? "ledger" : set.look == Look::Ledger ? "desk" : "margin";
+    const std::string next_ink = inks()[static_cast<size_t>(set.ink + 1) % inks().size()].name;
+    if (reading) what = "This page", here = {{"j k", "scroll, space for a screen"}, {"g G", "top and bottom"}, {"o", "open it in your browser"}, {"y", "copy it as markdown"}, {"esc", "back"}};
+    else if (tab == Tab::Ask && now.live) what = "While it answers", here = {{"x", "stop"}, {"w", panel == Panel::Work ? "back to the answer" : "what it searched and opened"}, {"j k", "look around already"}, {"l", "show it as " + look}};
+    else if (tab == Tab::Ask && !now.query.empty()) {
+        const Source *src = chosen();
+        what = now.checks.empty() ? "This answer" : "Sentence " + std::to_string(sel + 1);
+        if (src) here = {{"enter", "open the source at its quote"}, {"o", "open the source in your browser"}};
+        for (auto &x : Keys{{"j k", "next and previous sentence"}, {"f", "ask a follow-up"}, {"y", "copy the answer with its sources"}, {"w", "what it searched and opened"},
+                            {"l", "show it as " + look}, {"r", "ask it again"}, {"esc", "close it"}}) here.push_back(std::move(x));
+    } else if (tab == Tab::Ask) what = "Earlier questions", here = {{"j k", "move"}, {"enter", "open the saved answer"}};
+    else if (tab == Tab::Search) what = "This result", here = {{"enter", "read it here"}, {"o", "open it in your browser"}, {"y", "copy its address"}, {"a", "ask this as a question"}, {"r", "search again"}, {"j k", "move"}};
+    else if (tab == Tab::Library) what = "This page", here = {{"enter", "read it here"}, {"o", "open it in your browser"}, {"y", "copy its address"}, {"D", "remove it, asks once"}, {"j k", "move"}};
+    else if (tab == Tab::Jobs) what = "This crawl", here = {{"x", "stop it"}, {"o", "open where it started"}, {"j k", "move"}};
+    else what = "Health", here = {{"r", "check again"}, {"j k", "move through the sources"}};
+    const Keys anywhere = {{"/", tab == Tab::Ask ? "ask something else" : "type here"}, {"1 to 5", "tabs, with alt while typing"}, {"h", "earlier questions"}, {"t", "colours: " + next_ink + " next"},
+                           {"m", set.motion ? "motion off" : "motion on"}, {"q", "quit"}};
+    const bool marks = tab == Tab::Ask && !now.checks.empty() && !reading;
+    const bool two = s.width() >= 104;
+    const int lw = 48, w = std::min(s.width() - 2, two ? 2 * lw + 3 : lw + 6);
+    const int left = static_cast<int>(here.size()) + 2 + (marks ? 6 : 0), other = static_cast<int>(anywhere.size()) + 2;
+    const int h = std::min(s.height() - 2, (two ? std::max(left, other) : left + other) + 2);
+    const Rect r{(s.width() - w) / 2, std::max(1, s.height() - 2 - h), w, h};
     s.fill(r, ' ', k.on(k.body, k.panel));
-    s.box(r, inkcell::BorderGlyphs::rounded(), k.on(k.accent, k.panel));
-    s.text({r.x + 2, r.y}, " Keys ", k.on(k.accent, k.panel, true));
-    int y = r.y + 1;
-    for (const auto &h : keys) {
-        if (++y >= r.bottom() - 1) return;
-        s.text({r.x + 3, y}, h.first, k.on(k.accent, k.panel, true));
-        s.text({r.x + 12, y}, text::truncate(h.second, r.w - 14), k.on(k.body, k.panel));
-    }
-    y += 2;
-    for (Status c : {Status::Supported, Status::Partial, Status::Unsupported, Status::Conflict}) {
-        if (y >= r.bottom() - 1) return;
-        s.text({r.x + 3, y}, mark(c), k.on(shade(k, c), k.panel, true));
-        s.text({r.x + 12, y++}, words(c), k.on(k.body, k.panel));
-    }
+    s.box(r, inkcell::BorderGlyphs::rounded(), k.on(k.line, k.panel));
+    int x = r.x + 3, y = r.y + 1;
+    const auto column = [&](const std::string &title, const Keys &keys) {
+        if (y < r.bottom() - 1) s.text({x, y}, title, k.on(k.strong, k.panel, true));
+        ++y;
+        for (const auto &key : keys) {
+            if (y >= r.bottom() - 1) return;
+            s.text({x, y}, key.first, k.on(k.accent, k.panel, true));
+            s.text({x + 8, y++}, text::truncate(key.second, std::min(lw, w - 4) - 9), k.on(k.body, k.panel));
+        }
+        ++y;
+    };
+    column(what, here);
+    if (marks)
+        for (Status c : {Status::Supported, Status::Partial, Status::Unsupported, Status::Conflict}) {
+            if (y >= r.bottom() - 1) break;
+            s.text({x, y}, mark(c), k.on(shade(k, c), k.panel, true));
+            s.text({x + 8, y++}, words(c), k.on(k.soft, k.panel));
+        }
+    if (two) x += lw + 1, y = r.y + 1;
+    else if (marks) ++y;
+    column("Anywhere", anywhere);
 }
 
 void Screen::draw_history(Surface &s) const {
