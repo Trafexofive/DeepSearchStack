@@ -151,3 +151,30 @@ def test_package_pages_come_from_the_registry():
     p = asyncio.run(read("https://www.npmjs.com/package/@scope/tidy"))
     assert p["published"] == "2026-11-05" and "It needs Node >=22. Dependencies: none." in p["markdown"]
     assert p["markdown"].endswith("Tidy your files") and "ci" not in p["markdown"].split()
+
+
+def test_the_browser_gate_checks_every_request(world, monkeypatch):
+    """Two addresses over one proxy, like a page and its script: the second must be routed, not sent after the first."""
+    import asyncio
+
+    import browser
+
+    monkeypatch.setattr(guard, "ALLOW_PRIVATE", True)
+
+    async def go():
+        server = await asyncio.start_server(browser._gate, "127.0.0.1", 0)
+        port = server.sockets[0].getsockname()[1]
+        async with httpx.AsyncClient(proxy=f"http://127.0.0.1:{port}", trust_env=False) as http:
+            first = await http.get(f"{world.url}/shell")
+            return first, await http.get(f"{world.url}/app.js")
+
+    first, second = asyncio.run(go())
+    assert "id=root" in first.text and second.status_code == 200 and "harbour" in second.text
+    assert first.headers["connection"] == "close"
+
+
+def test_a_page_after_its_script_ran():
+    text = "The harbour light turns once every twelve seconds and can be seen for twenty miles. " * 12
+    out = extract.html(f"<html><head><script src=/app.js></script></head><body><div id=root><article><h1>Drawn by a script</h1><p>{text}"
+                       "</p></article></div></body></html>".encode(), "http://x.test/shell", "utf-8")
+    assert out["words"] > 100 and "twelve seconds" in out["markdown"]

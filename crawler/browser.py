@@ -45,8 +45,11 @@ async def _gate(r: asyncio.StreamReader, w: asyncio.StreamWriter) -> None:
         if method == "CONNECT":
             w.write(b"HTTP/1.1 200 OK\r\n\r\n")
         else:
+            # One request per connection: the next one may be for another host, and it has to pass the checks too.
+            headers = [h for h in rest.split(b"\r\n") if h and not h.lower().startswith((b"connection:", b"proxy-connection:"))]
             path = u.path or "/"
-            w2.write(f"{method} {path}{'?' + u.query if u.query else ''} HTTP/1.1\r\n".encode("latin-1") + rest)
+            first = f"{method} {path}{'?' + u.query if u.query else ''} HTTP/1.1".encode("latin-1")
+            w2.write(b"\r\n".join([first, *headers, b"Connection: close", b"", b""]))
         await asyncio.gather(_pipe(r, w2), _pipe(r2, w))
     except Exception as e:  # noqa: BLE001  one bad request must not take the gate down
         if not isinstance(e, (Refused, asyncio.IncompleteReadError)):
@@ -117,12 +120,11 @@ class Browser:
                 await tab.route("**/*", light)
                 resp = await tab.goto(url, wait_until="domcontentloaded", timeout=timeout * 1000)
                 # Done when the text stops growing, not when the trackers stop talking.
-                last, deadline = -1, time.monotonic() + 5
-                while time.monotonic() < deadline:
-                    await asyncio.sleep(0.4)
+                last, still, deadline = -1, 0, time.monotonic() + 5
+                while time.monotonic() < deadline and still < 3:
+                    await asyncio.sleep(0.3)
                     n = await tab.evaluate("document.body ? document.body.innerText.length : 0")
-                    if n == last and n > 400:
-                        break
+                    still = still + (2 if n > 400 else 1) if n == last and n else 0
                     last = n
                 return (await tab.content()).encode(), tab.url, resp.status if resp else 0
             finally:
