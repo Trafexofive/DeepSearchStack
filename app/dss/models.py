@@ -29,12 +29,12 @@ DIM = 384
 class _Net:
     def __init__(self, name: str, limit: int):
         import onnxruntime as ort
-        from tokenizers import Tokenizer
+        from tokenizers import Tokenizer, Truncation
 
         path = config.MODELS / name
-        self.tok = Tokenizer.from_file(str(path / "tokenizer.json"))
-        self.tok.enable_truncation(limit)
-        self.tok.no_padding()
+        tok = Tokenizer.from_file(path / "tokenizer.json")
+        tok.truncation, tok.padding = Truncation(limit), None
+        self.tok = tok.compile()
         opt = ort.SessionOptions()
         opt.intra_op_num_threads = config.THREADS
         opt.add_session_config_entry("session.intra_op.allow_spinning", "0")
@@ -186,3 +186,38 @@ def numbers(text: str) -> set[str]:
             n = n.rstrip("0").rstrip(".")
         out.add(n)
     return out
+
+
+def main() -> int:
+    """`python -m dss.models`: do the three models load, judge plain cases right, and how fast are they here?"""
+    import time
+
+    for f in sorted(config.MODELS.glob("*/*")):
+        print(hashlib.sha256(f.read_bytes()).hexdigest(), f.relative_to(config.MODELS))
+    bad = [n for n, s in state().items() if s != "ready"]
+    passage = "Raft uses randomized election timeouts, chosen from a fixed interval such as 150 to 300 ms, so split votes are rare."
+    others = ["Sourdough bread rises for twelve hours in a cold kitchen.", "Paxos was described by Leslie Lamport in 1998."]
+    question = "How does Raft avoid split votes?"
+    yes, no, unrelated = entail([(passage, "Raft picks its election timeouts at random."),
+                                 (passage, "Raft uses the same election timeout on every server."),
+                                 (others[0], "Raft picks its election timeouts at random.")])
+    ranked = rerank(question, [passage, *others])
+    near = embed([passage, *others]) @ embed([question], query=True)[0]
+    print(f"entail   says so {yes[0]:.2f}, says the opposite {no[1]:.2f}, unrelated {unrelated[0]:.2f}")
+    print("rerank  ", " ".join(f"{x:.3f}" for x in ranked))
+    print("embed   ", " ".join(f"{x:.3f}" for x in near))
+    if yes[0] < 0.6 or no[1] < 0.5 or unrelated[0] > 0.3:
+        bad.append("entail judges wrong")
+    if max(ranked[1:]) >= relevant() or ranked[0] < relevant() or near[0] <= max(near[1:]):
+        bad.append("ranking judges wrong")
+    for name, fn in (("embed", lambda: embed([passage * 4] * 32)), ("rerank", lambda: rerank(question, [passage * 4] * 32)),
+                     ("entail", lambda: entail([(passage * 2, question)] * 32))):
+        t = time.perf_counter()
+        fn()
+        print(f"{name:8} {(time.perf_counter() - t) / 32 * 1000:.0f} ms each, {config.THREADS} threads")
+    print("FAIL  " + ", ".join(bad) if bad else "ok    the models judge plain cases right")
+    return bool(bad)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

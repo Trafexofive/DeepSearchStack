@@ -5,9 +5,11 @@ from __future__ import annotations
 
 import io
 import re
+import warnings
 from html import unescape
 
 MAX_CHARS = 400_000
+warnings.filterwarnings("ignore", "SOCKS support in urllib3")  # trafilatura's own downloader, never used here
 
 # Short pages that are a check or a wall, not content.
 CHALLENGE = re.compile(
