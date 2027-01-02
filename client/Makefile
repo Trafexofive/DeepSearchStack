@@ -1,12 +1,12 @@
-# Builds the `dss` terminal client into ../bin. `make container` needs only docker,
-# `make` uses the compiler on this machine.
+# Builds the `dss` terminal client into ../bin with the compiler on this machine.
+# `make client` in the folder above does it in a container.
 CXX ?= g++
 CXXFLAGS ?= -O2
 FLAGS := -std=c++17 -Wall -Wextra -Wpedantic -pthread -Isrc -Ibuild/inkcell/include
 STATIC ?= -static-libstdc++ -static-libgcc
 
-# The terminal library, at a fixed commit.
-INKCELL_REPO := https://github.com/Trafexofive/inkcell
+# The terminal library, at a fixed commit. A local clone works too: INKCELL_REPO=~/src/inkcell
+INKCELL_REPO ?= https://github.com/Trafexofive/inkcell
 INKCELL_AT := e14aaf815da7feb9fca233edee0aad03635da4ee
 
 SRC := main cli screen draw
@@ -35,11 +35,9 @@ $(LIB): build/%.o: build/inkcell.ready
 build/test: build/test.o build/screen.o build/draw.o $(LIB)
 	$(CXX) $(FLAGS) -o $@ $^
 
+fetch: build/inkcell.ready
+
 test: build/test
 	build/test
 
-container:
-	docker build -q -o ../bin .
-	@echo "bin/dss is ready"
-
-.PHONY: all test container
+.PHONY: all fetch test

@@ -1,1 +1,5 @@
-build
+build/*
+!build/inkcell
+build/inkcell/.git
+build/inkcell/examples
+build/inkcell/docs

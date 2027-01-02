@@ -4,7 +4,8 @@ WORKDIR /src
 COPY Makefile ./
 COPY src ./src
 COPY tests ./tests
-RUN make -j4 build/inkcell.ready && make -j4 test all && mv ../bin/dss /dss
+COPY build/inkcell ./build/inkcell
+RUN touch build/inkcell.ready && make -j4 test all && mv ../bin/dss /dss
 
 FROM scratch
 COPY --from=build /dss /dss
