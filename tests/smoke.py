@@ -36,6 +36,8 @@ t = time.time()
 a = json.loads(get(f"{APP}/api/ask", {"query": "How does Raft choose its election timeout?", "stream": False}))
 checked = [c for c in a["check"] if c["status"] == "supported"]
 check("a question gets an answer", bool(a["answer"]), f"{time.time() - t:.1f} s, {len(a['sources'])} sources")
+for c in [] if checked else a["check"]:
+    print("     ", json.dumps(c))
 check("its sentences are checked against the pages", len(checked) >= 1, f"{len(checked)} of {len(a['check'])} supported")
 check("pages it read are in the library", json.loads(get(f"{APP}/api/library"))["counts"]["pages"] >= 2)
 if not os.getenv("SMOKE_BARE"):  # set where the models and the browser can't be downloaded

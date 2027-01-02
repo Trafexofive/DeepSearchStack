@@ -32,7 +32,9 @@ demo-down: ## remove the demo
 	DSS_PORT=18083 $(SMOKE) down -v
 
 smoke: ## boot all four containers, ask a question, check the answer, remove them
-	@DSS_PORT=18084 $(SMOKE) up -d --build --wait && $(SMOKE) exec -T -e SMOKE_BARE world python /w/smoke.py && { test -n "$(SMOKE_BARE)" || $(SMOKE) exec -T app python -m dss.models; }; r=$$?; \
+	@DSS_PORT=18084 $(SMOKE) up -d --build --wait \
+	&& { test -n "$(SMOKE_BARE)" || $(SMOKE) exec -T app python -m dss.models; } \
+	&& $(SMOKE) exec -T -e SMOKE_BARE world python /w/smoke.py; r=$$?; \
 	test $$r = 0 || $(SMOKE) logs --no-log-prefix --tail 60 app crawler gateway; \
 	DSS_PORT=18084 $(SMOKE) down -v > /dev/null 2>&1; exit $$r
 
