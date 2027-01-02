@@ -16,14 +16,16 @@ You need Docker with Compose, and a key for one model provider. [NVIDIA](https:/
 git clone https://github.com/Trafexofive/DeepSearchStack && cd DeepSearchStack
 cp .env.example .env     # put one key in it
 make up                  # four containers, on 127.0.0.1:8083 only
-make client && bin/dss   # the terminal client
+make client && bin/dss   # the terminal client, see the note below
 ```
 
 To look around first, without a key: `make demo`, then `DSS_URL=http://127.0.0.1:18083 bin/dss`. It runs the same containers against a pretend internet about Raft, Paxos and bread.
 
 ## The client
 
-One 2 MB binary, built on [inkcell](https://github.com/Trafexofive/inkcell). Press `?` and it lists what every key does to the thing that is highlighted.
+One 2 MB binary. It is drawn with inkcell, a terminal library of mine that isn't public yet, so for now only people with access to it can build the client. The web API and everything else work without it.
+
+Press `?` and it lists what every key does to the thing that is highlighted.
 
 | | |
 |---|---|
