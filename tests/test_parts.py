@@ -41,8 +41,8 @@ def test_hard_wrapped_sentences_are_whole_again():
 
 def test_a_claim_may_rest_on_several_short_sentences():
     told = "Yet another parser. The current version is 0.25. Downloads: 1,253,042. License: MIT. It needs Rust 1.85. Source: somewhere else entirely."
-    c = verify.check("It has 1,253,042 downloads, an MIT license and needs Rust 1.85 [1].", {1: [(0, told)]}, 1)
-    gone = verify.check("It has 9,999,999 downloads and needs Rust 1.85 [1].", {1: [(0, told)]}, 1)
+    c = verify.check("It has 1,253,042 downloads, an MIT license and needs Rust 1.85 [1].", {1: [(0, told, "")]}, 1)
+    gone = verify.check("It has 9,999,999 downloads and needs Rust 1.85 [1].", {1: [(0, told, "")]}, 1)
     assert gone.status != "supported" and gone.missing == ["9,999,999"]
     assert c.status == "supported" and "Downloads" in c.quote and "1.85" in c.quote
 
@@ -82,7 +82,7 @@ def test_citations_are_made_uniform():
     ("The timeout defaults to 5 seconds [4].", "unsupported"),
     ("The timeout defaults to 5 seconds.", "uncited")])
 def test_checks(sentence, status):
-    c = verify.check(sentence, {1: [(0, "Every request has a limit. The timeout defaults to 5 seconds and can be raised.")]}, 2)
+    c = verify.check(sentence, {1: [(0, "Every request has a limit. The timeout defaults to 5 seconds and can be raised.", "Requests")]}, 2)
     assert c.status == status
     if status == "partial":
         assert c.missing == ["9"]
@@ -166,3 +166,11 @@ def test_version_1_library_can_be_brought_over(tmp_path):
     assert bring(tmp_path / "warehouse.db", store) == (1, 2)
     found = store.search("lighthouse Spartel")
     assert found[0]["title"] == "Cape Spartel" and found[0]["fetched_at"] == 2.0
+
+
+def test_a_sentence_copied_from_the_page_is_always_backed(monkeypatch):
+    from dss import models
+    monkeypatch.setattr(models, "entail", lambda pairs: [(0.1, 0.0)] * len(pairs))
+    page = "Every request has a limit. The timeout defaults to 5 seconds, and can be raised."
+    assert verify.check("The timeout defaults to **5 seconds** [1].", {1: [(0, page, "Requests > Limits")]}, 1).status == "supported"
+    assert verify.check("The timeout defaults to 9 seconds [1].", {1: [(0, page, "Requests > Limits")]}, 1).status != "supported"

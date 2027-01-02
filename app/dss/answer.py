@@ -261,7 +261,8 @@ class Ask:
             cited[s["n"]] = []
             for p in s["passages"]:
                 p["id"] = pid
-                cited[s["n"]].append((pid, f"{s['title']}. {p['heading']}.\n{p['text']}" if p["heading"] else p["text"]))
+                head = p["heading"] if (p["heading"] or "").startswith(s["title"]) else ". ".join(filter(None, (s["title"], p["heading"])))
+                cited[s["n"]].append((pid, p["text"], head))
                 pid += 1
         text, scanned, code, before = "", 0, False, ""
         checks: list[asyncio.Task] = []

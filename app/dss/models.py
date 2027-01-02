@@ -155,6 +155,10 @@ def relevant() -> float:
 
 # ── entail ────────────────────────────────────────────────────────────────
 
+def judges() -> bool:
+    return _entailer() is not None
+
+
 def entail(pairs: list[tuple[str, str]]) -> list[tuple[float, float]]:
     """(supports, contradicts) for every (passage, sentence)."""
     if not pairs:
