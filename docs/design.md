@@ -19,7 +19,7 @@ For each citation the checker takes runs of one to four sentences from the cited
 
 | Status | Meaning |
 |---|---|
-| `supported` | entailment of 0.5 or more, and every figure in the sentence is in the source |
+| `supported` | entailment of 0.7 or more, and every figure in the sentence is in the source |
 | `partial` | entailment of 0.2 or more, or most of the words are there |
 | `unsupported` | neither |
 | `conflict` | the source contradicts it with 0.8 or more |

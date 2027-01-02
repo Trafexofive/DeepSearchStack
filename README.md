@@ -78,9 +78,18 @@ Measured on a 4-core cloud machine on January 2, 2027, unless it says otherwise.
 | Cold start, images built, without the ranking models | 12 s |
 | Memory at rest, without the ranking models loaded | 47 MiB app, 48 MiB crawler, 38 MiB gateway |
 | Client | 2.1 MB, needs only libc |
-| Tests | 78 for the services, 98 checks for the client, and a boot of the real containers |
+| Tests | 84 for the services, 98 checks for the client, and a boot of the real containers |
 
-Not measured yet: answer quality and speed with real models. `make bench` asks 40 questions with known answers, six of them about things that don't exist, and counts right answers, fitting sources, backed sentences and seconds. Its result belongs here, and until it is here, treat quality as unproven.
+How often is the sentence check right? 113 sentences about 17 short passages were marked by hand, and `make checks` compares. The thresholds were set while looking at 73 of them. The other 40 were written and marked before their first run:
+
+| 40 fresh sentences | Green | Amber or red |
+|---|---|---|
+| 19 that the passage backs | 17 | 2 |
+| 21 that it doesn't say or contradicts | 1 | 20 |
+
+The one wrong green: "RDB logs every single write", next to a passage that says this about AOF. On a shared 4-core machine one comparison takes about 17 ms, and a sentence needs up to 20 of them.
+
+Not measured yet: answer quality and speed with a real language model and the real web. `make bench` asks 40 questions with known answers, six of them about things that don't exist, and counts right answers, fitting sources, backed sentences and seconds. Its result belongs here, and until it is here, treat quality as unproven.
 
 ## Limits
 
@@ -94,6 +103,7 @@ Not measured yet: answer quality and speed with real models. `make bench` asks 4
 
 ```sh
 make test    # fast tests, no containers
+make checks  # how often the sentence check is right
 make smoke   # boots the four containers against a pretend internet, asks, checks, removes them
 ```
 
