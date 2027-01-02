@@ -21,6 +21,7 @@ health: ## is every part working
 	@bin/dss health
 
 client: ## build bin/dss in a container
+	@$(MAKE) --no-print-directory -C client fetch
 	docker build -q -o bin client > /dev/null && echo "bin/dss is ready"
 
 demo: ## start a second stack with a pretend internet and model, no key needed
@@ -31,8 +32,9 @@ demo-down: ## remove the demo
 	DSS_PORT=18083 $(SMOKE) down -v
 
 smoke: ## boot all four containers, ask a question, check the answer, remove them
-	DSS_PORT=18084 $(SMOKE) up -d --build --wait
-	$(SMOKE) exec -T -e SMOKE_BARE world python /w/smoke.py; r=$$?; DSS_PORT=18084 $(SMOKE) down -v > /dev/null 2>&1; exit $$r
+	@DSS_PORT=18084 $(SMOKE) up -d --build --wait && $(SMOKE) exec -T -e SMOKE_BARE world python /w/smoke.py; r=$$?; \
+	test $$r = 0 || $(SMOKE) logs --no-log-prefix --tail 60 app crawler gateway; \
+	DSS_PORT=18084 $(SMOKE) down -v > /dev/null 2>&1; exit $$r
 
 test: ## the fast tests, without containers
 	@test -d .venv || (python3 -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt)

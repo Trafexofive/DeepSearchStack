@@ -65,7 +65,11 @@ def _net(name: str, limit: int) -> _Net | None:
     if not (config.MODELS / name / "model.onnx").exists():
         log.warning("model %s is not here, using word overlap instead", name)
         return None
-    return _Net(name, limit)
+    try:
+        return _Net(name, limit)
+    except Exception:  # noqa: BLE001  a damaged file must not take the whole stack down; /health shows it
+        log.exception("model %s can't be loaded, using word overlap instead", name)
+        return None
 
 
 def _embedder():
