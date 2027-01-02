@@ -76,7 +76,7 @@ Measured on a 4-core cloud machine on January 2, 2027, unless it says otherwise.
 |---|---|
 | Containers | 4 |
 | Cold start, images built, without the ranking models | 12 s |
-| Memory at rest, without the ranking models loaded | 47 MiB app, 48 MiB crawler, 38 MiB gateway |
+| Memory right after an answer, models and Chromium loaded | 620 MiB app, 302 MiB crawler, 83 MiB searxng, 37 MiB gateway |
 | Client | 2.1 MB, needs only libc |
 | Tests | 84 for the services, 98 checks for the client, and a boot of the real containers |
 
