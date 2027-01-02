@@ -28,3 +28,6 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: make smoke
+      - name: how often is the sentence check right
+        if: ${{ !cancelled() }}
+        run: make checks ARGS=-v

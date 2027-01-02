@@ -1,6 +1,6 @@
 # DeepSearchStack. `make up` starts it, `make client` builds the terminal client.
 .DEFAULT_GOAL := help
-.PHONY: help up down logs health client demo demo-down smoke test bench import
+.PHONY: help up down logs health client demo demo-down smoke test bench checks import
 
 SMOKE := docker compose -p dss-smoke -f compose.yml -f tests/smoke.yml $(SMOKE_EXTRA)
 
@@ -44,6 +44,10 @@ test: ## the fast tests, without containers
 
 bench: ## 40 questions with known answers against the running stack
 	python3 bench/run.py $(ARGS)
+
+checks: ## how often is the sentence check right, on 73 labelled sentences
+	@docker compose build -q app
+	@docker compose run --rm --no-deps -T app python -c "$$(cat bench/checks.py)" $(ARGS) < bench/checks.jsonl
 
 import: ## bring a version 1 library over: make import FROM=volume-or-folder
 	docker compose run --rm --no-deps -v $(FROM):/old:ro app python -m dss.bring /old/warehouse.db
