@@ -140,9 +140,13 @@ def rerank(query: str, texts: list[str]) -> list[float]:
     return [0.5 * o + 0.5 * c for o, c in zip(overlap(query, texts), cover, strict=True)]
 
 
+def ready() -> bool:
+    return _reranker() is not None
+
+
 def relevant() -> float:
     """A passage scored below this doesn't answer the question. Shared words alone are weaker evidence."""
-    return 0.12 if _reranker() else 0.2
+    return 0.12 if ready() else 0.2
 
 
 # ── entail ────────────────────────────────────────────────────────────────
@@ -162,7 +166,7 @@ def entail(pairs: list[tuple[str, str]]) -> list[tuple[float, float]]:
     for passage, sentence in pairs:
         have, want = set(terms(passage)), set(terms(sentence))
         share = len(have & want) / max(1, len(want))
-        out.append((max(0.0, min(1.0, (share - 0.25) / 0.5)), 0.0))
+        out.append((max(0.0, min(1.0, (share - 0.3) / 0.5)), 0.0))
     return out
 
 

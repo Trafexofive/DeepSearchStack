@@ -237,7 +237,7 @@ class Ask:
         chosen: dict[str, dict] = {}
         count = size = 0
         seen: set[str] = set()
-        floor = max(models.relevant(), 0.3 * pool[0]["score"])
+        floor = max(models.relevant(), (0.3 if models.ready() else 0.4) * pool[0]["score"])
         for p in pool:
             n = len(p["text"].split())
             if p["score"] < floor or count >= self.plan.passages or p["text"] in seen:

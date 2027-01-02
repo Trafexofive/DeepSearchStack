@@ -82,9 +82,11 @@ def check(sentence: str, cited: dict[int, list[tuple[int, str]]], known: int, be
         return Check("unsupported", cites)
     pool.sort(key=lambda p: -len(want & set(terms(p[2]))) / (len(want) + 0.02 * len(p[2].split())))
     pool = pool[:10]
-    if before and re.match(r"(it|this|that|these|those|they|he|she|its|their|both)\b", claim, re.I):
-        claim = f"{CITE.sub('', before).strip()} {claim}"  # a pronoun needs the sentence it points to
     scores = models.entail([(w, claim) for _, _, w in pool])
+    if before and re.match(r"(it|this|that|these|those|they|he|she|its|their|both)\b", claim, re.I):
+        whole = f"{CITE.sub('', before).strip()} {claim}"  # a pronoun may need the sentence it points to
+        joined = models.entail([(w, whole) for _, _, w in pool])
+        scores = [max(x, y) for x, y in zip(scores, joined, strict=True)]
 
     figures = models.numbers(CITE.sub("", sentence))
     ranked = sorted(zip(scores, pool, strict=True),
@@ -94,6 +96,8 @@ def check(sentence: str, cited: dict[int, list[tuple[int, str]]], known: int, be
     if missing:  # the figure may stand elsewhere in the same source
         whole = set().union(*(models.numbers(t) for k in valid for _, t in cited.get(k, [])))
         missing = [f for f in missing if f not in whole]
+    told = {f: t for t in re.findall(r"\d[\d,.]*\d|\d", sentence) for f in models.numbers(t)}
+    missing = [told.get(f, f) for f in missing]  # as the sentence writes them
     no = max(s[1] for s in scores)
     if yes >= SUPPORTED and not missing:
         status = "supported"

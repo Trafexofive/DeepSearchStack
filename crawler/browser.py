@@ -54,6 +54,10 @@ async def _gate(r: asyncio.StreamReader, w: asyncio.StreamWriter) -> None:
         w.close()
 
 
+class Broken(Exception):
+    """Chromium is installed but doesn't start here."""
+
+
 class Browser:
     def __init__(self, tabs: int = 2) -> None:
         self._lock = asyncio.Lock()
@@ -72,13 +76,21 @@ class Browser:
                 self._server = await asyncio.start_server(_gate, "127.0.0.1", 0)
             port = self._server.sockets[0].getsockname()[1]
             self._pw = self._pw or await async_playwright().start()
-            self._browser = await self._pw.chromium.launch(
-                executable_path=EXECUTABLE, proxy={"server": f"http://127.0.0.1:{port}", "bypass": "<-loopback>"},
-                args=["--disable-dev-shm-usage", "--disable-gpu", "--disable-quic", "--no-sandbox",
-                      "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"],
-            )
+            try:
+                self._browser = await self._launch(port)
+            except Exception as e:
+                self.available = False  # pages are read without it from now on, and /health says so
+                log.error("the browser can't start: %s", str(e).split("\n")[0])
+                raise Broken from e
             asyncio.create_task(self._reap())
             return self._browser
+
+    async def _launch(self, port: int):
+        return await self._pw.chromium.launch(
+            executable_path=EXECUTABLE, proxy={"server": f"http://127.0.0.1:{port}", "bypass": "<-loopback>"},
+            args=["--disable-dev-shm-usage", "--disable-gpu", "--disable-quic", "--no-sandbox",
+                  "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"],
+        )
 
     async def _reap(self) -> None:
         while self._browser:

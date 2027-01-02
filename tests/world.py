@@ -122,6 +122,13 @@ async def shell():
     return HTMLResponse("<html><head><script src=/app.js></script></head><body><div id=root></div></body></html>")
 
 
+@app.get("/app.js")
+async def app_js():
+    return Response("document.getElementById('root').innerHTML = '<article><h1>Drawn by a script</h1><p>' + "
+                    "'The harbour light turns once every twelve seconds and can be seen for twenty miles. '.repeat(12) + '</p></article>'",
+                    media_type="text/javascript")
+
+
 @app.get("/robots.txt")
 async def robots():
     return PlainTextResponse(f"User-agent: *\nDisallow: /private/\nSitemap: http://127.0.0.1:{PORT}/sitemap.xml\n")

@@ -1,6 +1,7 @@
 """Runs inside the stack (see smoke.yml): is every container up, and does a question get a checked answer?"""
 
 import json
+import os
 import sys
 import time
 import urllib.request
@@ -37,4 +38,9 @@ checked = [c for c in a["check"] if c["status"] == "supported"]
 check("a question gets an answer", bool(a["answer"]), f"{time.time() - t:.1f} s, {len(a['sources'])} sources")
 check("its sentences are checked against the pages", len(checked) >= 1, f"{len(checked)} of {len(a['check'])} supported")
 check("pages it read are in the library", json.loads(get(f"{APP}/api/library"))["counts"]["pages"] >= 2)
+if not os.getenv("SMOKE_BARE"):  # set where the models and the browser can't be downloaded
+    health = json.loads(get(f"{APP}/api/health"))
+    check("the three ranking and checking models load", set(health["models"].values()) == {"ready"}, health["models"])
+    page = json.loads(get(f"{APP}/api/read", {"url": "http://page2.test:9000/shell"}))
+    check("a page drawn by a script is read with the browser", "twelve seconds" in page["markdown"], f"{page['words']} words, {page['ms']} ms")
 print("all good")

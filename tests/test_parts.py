@@ -42,6 +42,8 @@ def test_hard_wrapped_sentences_are_whole_again():
 def test_a_claim_may_rest_on_several_short_sentences():
     told = "Yet another parser. The current version is 0.25. Downloads: 1,253,042. License: MIT. It needs Rust 1.85. Source: somewhere else entirely."
     c = verify.check("It has 1,253,042 downloads, an MIT license and needs Rust 1.85 [1].", {1: [(0, told)]}, 1)
+    gone = verify.check("It has 9,999,999 downloads and needs Rust 1.85 [1].", {1: [(0, told)]}, 1)
+    assert gone.status != "supported" and gone.missing == ["9,999,999"]
     assert c.status == "supported" and "Downloads" in c.quote and "1.85" in c.quote
 
 

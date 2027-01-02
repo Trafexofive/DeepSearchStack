@@ -51,7 +51,7 @@ def servers():
     world = f"http://127.0.0.1:{w}"
     env = {k: v for k, v in os.environ.items() if not k.lower().endswith("_proxy")} | {
         "CRAWLER_ALLOW_PRIVATE": "1", "CRAWLER_DATA": data, "DSS_DATA": data, "CRAWLER_URL": f"http://127.0.0.1:{c}",
-        "GATEWAY_URL": f"http://127.0.0.1:{g}", "SEARXNG_URL": world, "CHROMIUM": "/nonexistent",
+        "GATEWAY_URL": f"http://127.0.0.1:{g}", "SEARXNG_URL": world, "CHROMIUM": "/no/browser/here",
         "NVIDIA_BASE_URL": f"{world}/nvidia/v1", "NVIDIA_API_KEY": "key-n", "GEMINI_BASE_URL": f"{world}/gemini/v1",
         "GEMINI_API_KEY": "key-g", "LLM_CHAIN": "nvidia/small,groq/none,gemini/small", "LLM_FIRST_TOKEN_S": "2",
         "SOURCES_OFF": "wikipedia,archwiki,mdn,rfc,stackoverflow,hackernews,github,npm,crates,arxiv,openalex,pubmed,nvd"}

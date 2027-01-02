@@ -19,7 +19,7 @@ services:
   world:
     build: {context: ., dockerfile: app/Dockerfile}
     command: [sh, -c, "cd /w && exec uvicorn world:app --host 0.0.0.0 --port 9000 --log-level warning"]
-    environment: {PAGE_HOST: "page{}.test"}
+    environment: {PAGE_HOST: "page{}.test", PACE: "${PACE:-0.002}"}
     volumes: ["./tests:/w:ro"]
     networks:
       inside:

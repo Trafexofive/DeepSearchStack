@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field
 
 import extract
 import shortcuts
-from browser import Browser
+from browser import Broken, Browser
 from guard import PinnedTransport, Refused, check_url
 from proxy import Pool
 
@@ -195,7 +195,10 @@ class Crawler:
             if not out.get("shell") or req.render == "never" or out.get("wall"):
                 return out
         if self.browser.available and not req.country:
-            data, final, status = await self.browser.html(req.url, AGENT, req.timeout)
+            try:
+                data, final, status = await self.browser.html(req.url, AGENT, req.timeout)
+            except Broken:
+                return out
             if status in (401, 403, 429, 451):
                 raise Failed("blocked", f"the site answered {status}", status)
             page = await self.parse(extract.html, data, final, "utf-8")
