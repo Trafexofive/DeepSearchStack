@@ -1,0 +1,33 @@
+name: ci
+on:
+  push: {branches: [main]}
+  pull_request:
+permissions: {contents: read}
+jobs:
+  services:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.12"}
+      - run: make test
+  client:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: build and test, once inkcell can be cloned
+        env: {GIT_TERMINAL_PROMPT: "0"}
+        run: |
+          if git ls-remote -q https://github.com/Trafexofive/inkcell > /dev/null 2>&1; then
+            make -C client -j4 test all && bin/dss --version
+          else
+            echo "::warning::inkcell is not public, so the client was not built here"
+          fi
+  stack: # the real images, with Chromium and the three models, and a pretend internet
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: make smoke
+      - name: how often is the sentence check right
+        if: ${{ !cancelled() }}
+        run: make checks ARGS=-v

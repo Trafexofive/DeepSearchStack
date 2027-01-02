@@ -1,2 +1,0 @@
-httpx>=0.24
-textual>=0.41

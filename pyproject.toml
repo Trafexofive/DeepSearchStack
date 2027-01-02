@@ -1,0 +1,11 @@
+[tool.ruff]
+line-length = 160
+target-version = "py312"
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "ASYNC", "S"]
+ignore = ["S101", "S104", "S105", "S310", "S311", "S314", "S603", "S608", "ASYNC109", "B008", "S324"]
+[tool.ruff.lint.isort]
+known-first-party = ["dss", "extract", "guard", "proxy", "shortcuts", "browser"]
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q -p no:asyncio"

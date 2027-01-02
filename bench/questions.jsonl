@@ -1,0 +1,40 @@
+{"q": "What is the default election timeout range suggested in the Raft paper?", "fact": "150.{0,12}300", "site": "raft|usenix|wikipedia"}
+{"q": "Which RFC defines WebSocket, and what year was it published?", "fact": "6455[\\s\\S]*2011|2011[\\s\\S]*6455", "site": "rfc-editor|ietf|wikipedia|mozilla"}
+{"q": "What is the maximum length of a DNS label?", "fact": "63", "site": "rfc-editor|ietf|wikipedia"}
+{"q": "Which port does WireGuard listen on by default in most guides?", "fact": "51820", "site": "wireguard|archlinux|wikipedia"}
+{"q": "What does the SIGKILL signal number equal on x86 Linux?", "fact": "\\b9\\b", "site": "man7|wikipedia|kernel"}
+{"q": "How do I list systemd units that failed to start?", "fact": "systemctl.{0,20}(--failed|--state[= ]failed|list-units)", "site": "archlinux|freedesktop|stackexchange|stackoverflow|man7"}
+{"q": "What is the time complexity of looking up a key in a B-tree?", "fact": "log", "site": "wikipedia|geeksforgeeks|edu"}
+{"q": "Who wrote the original paper on Bloom filters and in which year?", "fact": "Bloom[\\s\\S]*1970|1970[\\s\\S]*Bloom", "site": "wikipedia|acm|edu"}
+{"q": "What does SQLite's WAL mode let readers do while a write is going on?", "fact": "(do(es)? not|don't|never|without) block|concurren|simultaneous|same time|continue", "site": "sqlite|wikipedia"}
+{"q": "What is the default autocheckpoint size of SQLite's WAL, in pages?", "fact": "1,?000", "site": "sqlite"}
+{"q": "In which Python version were f-strings introduced?", "fact": "3\\.6", "site": "python|realpython|wikipedia"}
+{"q": "What is the default value of net.ipv4.ip_unprivileged_port_start on Linux?", "fact": "1,?024", "site": "kernel|man7|archlinux|stackexchange"}
+{"q": "Which HTTP status code means the client sent too many requests?", "fact": "429", "site": "mozilla|rfc-editor|ietf|wikipedia"}
+{"q": "What does the CSS property contain: paint do?", "fact": "clip|outside|bounds|overflow|off-?screen", "site": "mozilla|w3|web\\.dev"}
+{"q": "Which Rust crate parses and edits TOML while preserving comments?", "fact": "toml_edit", "site": "crates\\.io|docs\\.rs|github"}
+{"q": "What license is the Linux kernel released under?", "fact": "GPL.{0,6}2|GPLv2|version 2", "site": "kernel|wikipedia|gnu"}
+{"q": "How many bits does an IPv6 address have?", "fact": "128", "site": "wikipedia|ietf|rfc-editor"}
+{"q": "What is the block size of AES in bits?", "fact": "128", "site": "nist|wikipedia"}
+{"q": "Which vulnerability is CVE-2014-0160 better known as?", "fact": "heartbleed", "site": "nist|heartbleed|wikipedia|cve"}
+{"q": "Which library and versions does CVE-2021-44228 affect?", "fact": "log4j", "site": "nist|apache|cisa|wikipedia"}
+{"q": "What year was the paper Attention Is All You Need published, and how many authors does it have?", "fact": "2017[\\s\\S]*(8|eight)|(8|eight)[\\s\\S]*2017", "site": "arxiv|wikipedia|neurips|nips"}
+{"q": "What BLEU score did the original Transformer reach on WMT 2014 English to German?", "fact": "28\\.4", "site": "arxiv|neurips|nips|wikipedia"}
+{"q": "What is reciprocal rank fusion and which constant k did the original paper use?", "fact": "60", "site": "acm|uwaterloo|wikipedia|elastic|microsoft"}
+{"q": "What is the boiling point of nitrogen in kelvin?", "fact": "77", "site": "wikipedia|nist|rsc|britannica"}
+{"q": "How many chromosomes does a healthy human cell have?", "fact": "46", "site": "genome|nih|wikipedia|medlineplus"}
+{"q": "What is the recommended daily vitamin D intake for adults under 70 in the United States?", "fact": "600|15 ?(mcg|µg|μg|micrograms)", "site": "nih|mayoclinic|harvard|cdc"}
+{"q": "Who discovered penicillin and when?", "fact": "Fleming[\\s\\S]*1928|1928[\\s\\S]*Fleming", "site": "wikipedia|britannica|acs|nobelprize"}
+{"q": "What is the speed of light in vacuum in metres per second?", "fact": "299[, .]?792[, .]?458", "site": "nist|wikipedia|bipm"}
+{"q": "When did Morocco regain independence from France?", "fact": "1956", "site": "wikipedia|britannica|state\\.gov|cia"}
+{"q": "How tall is Toubkal, the highest mountain in Morocco?", "fact": "4[, .]?16[57]", "site": "wikipedia|britannica|peakbagger|summitpost"}
+{"q": "Which city hosted the first modern Olympic Games and in what year?", "fact": "Athens[\\s\\S]*1896|1896[\\s\\S]*Athens", "site": "olympics|wikipedia|britannica"}
+{"q": "Who wrote One Hundred Years of Solitude?", "fact": "Garc[ií]a M[aá]rquez", "site": "wikipedia|britannica|nobelprize"}
+{"q": "What is the difference between ext4 and btrfs snapshots?", "fact": "snapshot", "site": "archlinux|kernel|wikipedia|readthedocs"}
+{"q": "Is there a built-in way to debounce a function in JavaScript?", "fact": "settimeout|lodash|no built|not built|isn't", "site": "mozilla|stackoverflow|lodash|freecodecamp|npmjs"}
+{"q": "What did the 2031 Casablanca Treaty on orbital mining decide?", "none": true}
+{"q": "What is the default port of the Zorblax 9 database engine?", "none": true}
+{"q": "How many goals did Arvid Quenneville-Tahiri score in the 1974 World Cup final?", "none": true}
+{"q": "What does the --hyperfrobnicate flag of GNU grep do?", "none": true}
+{"q": "Which RFC defines the HTTP status code 799 Teapot Overflow?", "none": true}
+{"q": "What is the melting point of the element velostrium?", "none": true}

@@ -1,0 +1,29 @@
+# The real four containers with a pretend internet and a pretend model, for
+# `make smoke` (boot, ask, check, remove) and `make demo` (boot and leave it up).
+# No key and no outside request is needed.
+services:
+  app:
+    environment:
+      SEARXNG_URL: http://world:9000
+      SOURCES_OFF: wikipedia,archwiki,mdn,rfc,stackoverflow,hackernews,github,npm,crates,arxiv,openalex,pubmed,nvd
+  crawler:
+    environment: {CRAWLER_ALLOW_PRIVATE: "1", PROXY_1: "", PROXY_2: "", HTTPS_PROXY: ""}
+  gateway:
+    environment:
+      LLM_CHAIN: nvidia/small,gemini/small
+      NVIDIA_API_KEY: pretend
+      GEMINI_API_KEY: pretend
+      NVIDIA_BASE_URL: http://world:9000/nvidia/v1
+      GEMINI_BASE_URL: http://world:9000/gemini/v1
+      HTTPS_PROXY: ""
+  world:
+    build: {context: ., dockerfile: app/Dockerfile}
+    command: [sh, -c, "cd /w && exec uvicorn world:app --host 0.0.0.0 --port 9000 --log-level warning"]
+    environment: {PAGE_HOST: "page{}.test", PACE: "${PACE:-0.002}"}
+    volumes: ["./tests:/w:ro"]
+    networks:
+      inside:
+      crawl: {aliases: [page2.test, page3.test, page4.test, page5.test, page6.test, page7.test, page8.test]}
+    healthcheck: {disable: true}
+    read_only: true
+    cap_drop: [ALL]

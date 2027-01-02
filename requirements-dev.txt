@@ -1,0 +1,6 @@
+-r app/requirements.txt
+-r crawler/requirements.txt
+pytest==9.2.0
+pytest-xdist
+onnx
+ruff

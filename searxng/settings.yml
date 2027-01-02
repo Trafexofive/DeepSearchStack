@@ -1,0 +1,28 @@
+# Only general web engines: every special subject has its own API in app/dss/sources.py.
+use_default_settings:
+  engines:
+    keep_only: [google, bing, duckduckgo, brave, mojeek, qwant, startpage]
+
+general:
+  instance_name: DeepSearchStack
+  enable_metrics: true
+server:
+  limiter: false # not reachable from outside the stack
+  image_proxy: false
+  method: GET
+search:
+  formats: [html, json]
+  safe_search: 0
+  # An engine that says "too many requests" or shows a captcha is left alone for a while.
+  suspended_times:
+    SearxEngineAccessDenied: 3600
+    SearxEngineCaptcha: 3600
+    SearxEngineTooManyRequests: 900
+outgoing:
+  request_timeout: 3.0
+  max_request_timeout: 4.0
+  enable_http2: true
+engines:
+  - {name: bing, disabled: false}
+  - {name: mojeek, disabled: false}
+  - {name: qwant, disabled: false}
